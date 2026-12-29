@@ -4,6 +4,13 @@
 
 Krever Node 24 og [Azure Functions Core Tools](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local) versjon 4.
 
+På Windows installeres Core Tools med kommandoen under. Åpne et **nytt**
+terminalvindu etterpå, ellers finnes ikke `func`:
+
+```powershell
+winget install Microsoft.Azure.FunctionsCoreTools
+```
+
 Første gang, fra rotmappa:
 
 ```bash
