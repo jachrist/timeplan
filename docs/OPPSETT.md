@@ -27,6 +27,10 @@ npx @azure/static-web-apps-cli start frontend --api-devserver-url http://localho
 Åpne `http://localhost:4280`. Innloggingen er falsk: skriv `leser` og `planlegger`
 på hver sin linje under roller.
 
+Start emulatoren fra rotmappa, ellers finner den ikke ruteregler. Da er sidene åpne
+uten innlogging. Emulatoren sender også en innlogget bruker uten rolle til
+innlogging, der Azure skal vise «Du har ikke tilgang». Det må derfor prøves i Azure.
+
 Testene kjøres med `npm test --prefix api`. De starter sin egen Azurite.
 
 ## Sette opp et miljø i Azure
