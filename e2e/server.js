@@ -9,6 +9,7 @@ const path = require('node:path');
 const { startAzurite, principal, kontekst } = require('../api/test/hjelp');
 require('../api/src/index');
 const { registrerte } = require('../api/src/lib/rute');
+const { behandle } = require('../api/src/lib/kjoring');
 
 const FRONTEND = path.join(__dirname, '../frontend');
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -27,6 +28,7 @@ function finnRute(metode, sti) {
 }
 
 async function start() {
+    let koen = Promise.resolve(); // står for køen og køfunksjonen
     const stoppAzurite = await startAzurite();
     const server = http.createServer(async (inn, ut) => {
         const url = new URL(inn.url, 'http://x');
@@ -41,6 +43,7 @@ async function start() {
             const ctx = kontekst();
             const svar = await treff.r.handler({ headers, params: treff.params, query: url.searchParams, json: async () => JSON.parse(Buffer.concat(biter).toString()) }, ctx);
             if (svar.status === 500) console.error(ctx.logg.join('\n'));
+            for (const m of ctx.extraOutputs.values()) if (m.skolear) koen = koen.then(() => behandle(m, kontekst()));
             ut.writeHead(svar.status ?? 200, { 'Content-Type': 'application/json' });
             return ut.end(JSON.stringify(svar.jsonBody));
         }
@@ -52,7 +55,7 @@ async function start() {
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     return {
         adresse: `http://127.0.0.1:${server.address().port}`,
-        stopp: async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); await stoppAzurite(); }
+        stopp: async () => { await koen; server.closeAllConnections(); await new Promise(r => server.close(r)); await stoppAzurite(); }
     };
 }
 

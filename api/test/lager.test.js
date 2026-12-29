@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lagringsvalg } = require('../src/lib/lager');
+const lager = require('../src/lib/lager');
+const { lagringsvalg } = lager;
 const { foresporsel, kontekst, startAzurite } = require('./hjelp');
 
 test('drift bruker alltid managed identity, også når en tilkoblingsstreng er satt', () => {
@@ -15,8 +16,11 @@ test('ufullstendig oppsett stopper med navnet på det som mangler', () => {
     assert.throws(() => lagringsvalg({ STORAGE_CONNECTION_STRING: 'x' }), /MILJO/);
 });
 
-test('diagnosen går hele veien: start, kø, status, rydding', async t => {
-    t.after(await startAzurite());
+let stopp;
+test.before(async () => { stopp = await startAzurite(); await lager.klargjor(); });
+test.after(() => stopp());
+
+test('diagnosen går hele veien: start, kø, status, rydding', async () => {
     require('../src/index');
     const { registrerte } = require('../src/lib/rute');
     const { behandle } = require('../src/functions/diagnose');
@@ -40,4 +44,13 @@ test('diagnosen går hele veien: start, kø, status, rydding', async t => {
     await behandle(melding); // samme melding levert på nytt
     assert.equal((await kall('diagnoseStatus', { id })).svar.status, 404, 'skal ikke gjenoppstå');
     assert.equal((await kall('diagnoseStatus', { id: '../2027-2028/grunnlag' })).svar.status, 404);
+});
+
+test('en blob som skrives mens den leses, kommer alltid hel fram', async () => {
+    const slutt = Date.now() + 1500, skriv = i => lager.skrivJson('test/puls.json', { i, fyll: 'x'.repeat((i * 97) % 400) });
+    await skriv(0);
+    const skriver = async () => { for (let i = 1; Date.now() < slutt; i++) await skriv(i); };
+    const leser = async () => { while (Date.now() < slutt) assert.equal(typeof (await lager.lesJson('test/puls.json')).i, 'number'); };
+    await Promise.all([skriver(), skriver(), leser(), leser(), leser()]);
+    await lager.slett('test/puls.json');
 });

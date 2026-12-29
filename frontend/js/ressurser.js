@@ -1,6 +1,8 @@
 /** Ressurssiden: velg skoleår og fane, se tabellen, og opprett, endre og slett. */
 import { h, el } from './dom.js';
 import { kall } from './api.js';
+import { dialog, visDialog, visFeil, feilrute } from './dialog.js';
+import { forsteAar, huskAar } from './aar.js';
 import { visTopp } from './topp.js';
 import { TYPER, VANLIG, DAGNAVN, sortert } from './typer.js';
 import { kalenderside } from './kalender.js';
@@ -14,8 +16,8 @@ const SIDER = {
     kalender: ['Kalender', () => kalenderside(verktoy())],
     kontroll: ['Kontroll', () => kontrollside(verktoy())]
 };
-const innhold = el('innhold'), dialog = el('dialog');
-let aar = [], g = null;
+const innhold = el('innhold');
+let aar = [], g = null, miljo = '';
 
 const sti = (...deler) => ['skolear', g.skolear, ...deler].map(encodeURIComponent).join('/');
 const aktivFane = () => {
@@ -60,47 +62,6 @@ function tabell(type) {
 
 /** Det sidene i egne filer trenger. Lages på nytt ved hver tegning, så `g` er den gjeldende. */
 const verktoy = () => ({ g, sti, visDialog, ferdig, lukk: () => dialog.close(), rediger });
-
-function visFeil(boks, feil) {
-    boks.querySelectorAll('.ugyldig').forEach(n => n.classList.remove('ugyldig'));
-    const detaljer = feil.data?.detaljer ?? [];
-    for (const d of detaljer) if (d.felt) boks.querySelector(`[data-felt="${CSS.escape(d.felt)}"]`)?.classList.add('ugyldig');
-    const ledetekst = d => {
-        const n = d.felt && boks.querySelector(`[data-felt="${CSS.escape(d.felt)}"]`);
-        const valgtFag = n?.classList.contains('linje') && n.querySelector('select').selectedOptions[0]?.textContent;
-        return valgtFag || n?.querySelector('label, legend')?.textContent;
-    };
-    const rute = boks.querySelector('.feil');
-    rute.replaceChildren(h('p', {}, feil.message), detaljer.length > 0 && h('ul', {}, detaljer.map(d => {
-        const l = ledetekst(d);
-        return h('li', {}, l ? `${l}: ${d.melding}` : d.melding);
-    })) || '');
-    rute.hidden = false;
-    rute.focus();
-}
-const feilrute = () => h('div', { class: 'feil', role: 'alert', tabindex: -1, hidden: true });
-
-/** Åpner dialogen med et skjema. `lagre` kaster ved feil, og dialogen blir da stående. */
-function visDialog(tittel, felter, lagreTekst, lagre, avbryt = ['Avbryt', () => dialog.close()]) {
-    const knapp = h('button', { type: 'submit', class: 'hoved' }, lagreTekst);
-    const skjema = h('form', {
-        novalidate: true,
-        onsubmit: async e => {
-            e.preventDefault();
-            knapp.disabled = true;
-            try {
-                await lagre(skjema);
-            } catch (feil) {
-                visFeil(skjema, feil);
-            } finally {
-                knapp.disabled = false;
-            }
-        }
-    }, h('h2', { id: 'dialog-tittel' }, tittel), feilrute(), felter,
-    h('div', { class: 'knapper' }, knapp, h('button', { type: 'button', onclick: avbryt[1] }, avbryt[0])));
-    dialog.replaceChildren(skjema);
-    if (!dialog.open) dialog.showModal();
-}
 
 function ferdig(nytt, melding) {
     g = nytt;
@@ -162,10 +123,16 @@ function slett(type, x) {
 function nyttAar() {
     const naa = new Date(), start = naa.getFullYear() + (naa.getMonth() >= 7 ? 1 : 0);
     const inn = h('input', { type: 'text', id: 'nytt-aar', value: `${start}-${start + 1}`, autocomplete: 'off' });
-    visDialog('Nytt skoleår', h('div', { class: 'felt' }, h('label', { for: 'nytt-aar' }, 'Skoleår'), inn), 'Opprett', async () => {
-        const nytt = await kall('skolear', { metode: 'POST', innhold: { skolear: inn.value.trim() } });
+    const test = h('select', { id: 'testskole' }, [['', 'Ingenting'], ['liten', 'Oppdiktet skole med 9 klasser'], ['middels', 'Oppdiktet skole med 18 klasser'], ['stor', 'Oppdiktet skole med 40 klasser']]
+        .map(([v, t]) => h('option', { value: v }, t)));
+    visDialog('Nytt skoleår', [
+        h('div', { class: 'felt' }, h('label', { for: 'nytt-aar' }, 'Skoleår'), inn),
+        miljo !== 'prod' && h('div', { class: 'felt' }, h('label', { for: 'testskole' }, 'Fyll med'), test, h('small', {}, 'Oppdiktede skoler er til å prøve løsningen med.'))
+    ], 'Opprett', async () => {
+        const nytt = await kall('skolear', { metode: 'POST', innhold: { skolear: inn.value.trim(), ...(test.value && { testskole: test.value }) } });
         aar = await kall('skolear');
-        ferdig(nytt, `Opprettet skoleåret ${nytt.skolear}. Start med å rette timerutenettet.`);
+        huskAar(nytt.skolear);
+        ferdig(nytt, `Opprettet skoleåret ${nytt.skolear}.${test.value ? '' : ' Start med å rette timerutenettet.'}`);
     });
 }
 
@@ -209,6 +176,7 @@ function rutenett() {
 async function velgAar(skolear) {
     try {
         g = await kall(`skolear/${skolear}/grunnlag`);
+        huskAar(skolear);
         tegn();
     } catch (e) {
         innhold.replaceChildren(h('p', { role: 'alert' }, e.message));
@@ -222,8 +190,8 @@ async function start() {
             innhold.replaceChildren(h('p', {}, 'Ingen timeplaner er publisert ennå.'));
             return;
         }
-        aar = await kall('skolear');
-        if (aar.length) await velgAar(aar[0]);
+        [aar, { miljo }] = await Promise.all([kall('skolear'), kall('ping')]);
+        if (aar.length) await velgAar(forsteAar(aar));
         else innhold.replaceChildren(h('p', {}, 'Ingen skoleår er opprettet ennå.'), h('button', { type: 'button', class: 'hoved', onclick: nyttAar }, 'Nytt skoleår'));
     } catch (e) {
         innhold.replaceChildren(h('p', { role: 'alert' }, e.message));

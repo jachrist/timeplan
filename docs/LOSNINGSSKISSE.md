@@ -191,8 +191,10 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 | `GET /api/skolear/{skolear}/kontroll` | Forhåndskontrollen (6.2) |
 | `POST /api/skolear/{skolear}/import/{type}` | Importer fra regneark, eller prøv uten å lagre |
 | `POST /api/skolear/{skolear}/kjoringer` | Start planlegging, svarer 202 med id |
-| `GET` og `DELETE /api/skolear/{skolear}/kjoringer/{id}` | Framdrift, eller avbryt |
-| `GET /api/skolear/{skolear}/planer` og `/planer/{id}` | Planer |
+| `GET /api/skolear/{skolear}/kjoringer` | Alle kjøringer med måltall, nyeste først |
+| `GET` og `DELETE /api/skolear/{skolear}/kjoringer/{id}` | Framdrift, eller slett kjøringen og planen |
+| `POST /api/skolear/{skolear}/kjoringer/{id}/avbryt` | Stopp en kjøring |
+| `GET /api/skolear/{skolear}/planer/{id}` | Planen. Har samme id som kjøringen |
 | `PUT /api/skolear/{skolear}/planer/{id}/timer/{timeId}` | Flytt eller lås én time |
 | `POST /api/skolear/{skolear}/planer/{id}/publiser` | Gjør planen gjeldende |
 
@@ -231,18 +233,20 @@ den derfor «fant ingen gyldig plan» og viser timene som ikke gikk opp, ikke «
 
 1. **Tidspunkt.** Simulert avkjøling: start med en tilfeldig plan, flytt timer
    mange ganger, behold forbedringer og godta av og til en forverring for å komme
-   ut av blindveier.
+   ut av blindveier. Går planen ikke opp, prøves det på nytt fra en annen start,
+   inntil tre ganger.
 2. **Rom.** For hvert tidspunkt får timene som krever spesialrom plass først,
    deretter de vanlige. Innenfor hver del får den største gruppa det minste
    ledige rommet av riktig type som er stort nok. Sammenlignet med alle mulige
    fordelinger i 100 000 små, tilfeldige tilfeller (`spike/romfordeling-fasit.js`) ga dette alltid færrest mulig
    tomme plasser, og fant alltid plass når det fantes. **Det forutsetter at
    «åpen for vanlige timer» settes per romtype.** Settes det per enkeltrom,
-   svikter metoden i noen tilfeller. Derfor ligger valget på romtypen.
+   svikter metoden i noen tilfeller. Derfor ligger valget på romtypen. Til slutt
+   stenges rom til færrest mulig er igjen, og klassene samles i så få rom som mulig.
 3. **Kontroll.** En egen modul regner alle reglene på nytt fra resultatet. Den
    deler ikke kode med løseren, og en plan som ikke består, lagres ikke som gyldig.
 
-Løseren er ren JavaScript uten avhengigheter og tar tilfeldighetsfrøet som
+Løseren regner i en egen tråd, så API-et svarer imens. Den er ren JavaScript uten avhengigheter og tar tilfeldighetsfrøet som
 parameter. Alternativet var Google OR-Tools, som kan bevise at en plan er umulig,
 men det krever en egen Function App i Python. Det er reserven hvis ekte data gjør oppgaven for vanskelig for denne metoden.
 
@@ -282,8 +286,8 @@ også den største skolen, der de tre gymsalene er i bruk 80 av 90 mulige timer.
 
 Metoden holder altså, og den største skolen viser hvorfor løseren ikke bør kjøre
 inne i et API-kall. **Forbehold:** Tallene er fra en utviklingsmaskin, ikke Azure,
-og ekte data er vanskeligere enn syntetiske. Timer med to lærere og romtyper som
-er åpne for vanlige timer, er ikke prøvd i en hel plan.
+og ekte data er vanskeligere enn syntetiske. Tallene for den ferdige løseren, som også
+har timer med to lærere og en åpen romtype, står i utviklingsplanen, 3.3.
 
 ## 7. Fra ukeplan til kalender
 

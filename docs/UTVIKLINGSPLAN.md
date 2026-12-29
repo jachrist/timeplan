@@ -28,9 +28,10 @@ spesialrom. Senere, etter behov: egne planer for korte uker.
 frontend/            sider, js/ med ES-moduler, test/
 api/src/functions/   én fil per ressurs, tynne: les, kall lib, svar
 api/src/lib/         grunnlag, validering, kontroll, kalender, blob, auth
-api/src/lib/loser/   timer.js, los.js, rom.js, kontroller.js
+api/src/lib/loser/   oppgave, los, rom, maaltall, plankontroll, traad
 api/test/            enhets- og API-tester
-testdata/            skoler i JSON: liten, middels, stor, umulig
+api/src/lib/testskole.js   oppdiktede skoler: liten, middels, stor
+e2e/                 nettlesertester
 .github/workflows/   ci.yml, deploy.yml
 ```
 
@@ -79,6 +80,23 @@ Målt i Azure på testskolene med lærere og spesialrom, fem frø hver. Alle fem
 
 Kravene er romslige sammenlignet med forprøven, fordi Azure er tregere enn
 utviklingsmaskinen. De justeres etter første måling.
+
+**Slik måles det i Azure:** Opprett et skoleår i `dev` for hver størrelse, og velg
+den oppdiktede skolen under «Fyll med». Lag fem planer med «Vanlig» regnetid.
+Hver kjøring får sitt eget frø. Siden Planer viser rom i bruk, nedre grense og
+hvor lang tid det tok før planen var gyldig.
+
+**Målt lokalt** med `node scripts/maal-loser.js`, fem frø og «Kort» regnetid. Dette er
+en utviklingsmaskin, så fasen er ikke ferdig før målingen i Azure er gjort:
+
+| Skole | Regnetid | Gyldig plan etter | Rom i bruk (nedre grense) |
+|---|---|---|---|
+| Liten | 5 s | 0,2–0,5 s | 10 (10) i alle fem |
+| Middels | 11 s | 1,3–1,6 s | 19 (19) i alle fem |
+| Stor | 22 s | 3,4–4,1 s | 40 (39) i fire, 41 i én |
+
+Skoler uten en eneste ledig time, der klasser, rom og lærere er opptatt i hvert
+tidspunkt de kan, ble også løst: 15 til 30 klasser på under 7 sekunder.
 
 ### 3.4 Tilgang og feil
 

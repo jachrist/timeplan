@@ -7,7 +7,7 @@ export async function visTopp(aktiv) {
     const bruker = h('span');
     document.querySelector('header').append(
         h('h1', {}, 'Timeplan'),
-        h('nav', { 'aria-label': 'Hovedmeny' }, lenke('ressurser', '/', 'Ressurser'), lenke('status', '/status.html', 'Status')),
+        h('nav', { 'aria-label': 'Hovedmeny' }, lenke('ressurser', '/', 'Ressurser'), lenke('planer', '/planer.html', 'Planer'), lenke('status', '/status.html', 'Status')),
         h('p', {}, bruker, ' ', h('a', { href: '/.auth/logout' }, 'Logg ut'))
     );
     const meg = await kall('meg');

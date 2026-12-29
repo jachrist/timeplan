@@ -20,7 +20,11 @@ async function side() {
     return p;
 }
 const fane = (p, navn) => p.getByRole('navigation', { name: 'Ressurser' }).getByRole('link', { name: navn }).click();
-const melding = (p, tekst) => p.locator('#melding').getByText(tekst).waitFor();
+/** Dialogen må være lukket først: ellers kan meldingen være fra forrige lagring. */
+async function melding(p, tekst) {
+    await p.waitForFunction(() => !document.getElementById('dialog').open);
+    await p.locator('#melding').getByText(tekst).waitFor();
+}
 const knapp = (p, navn) => p.locator('dialog').getByRole('button', { name: navn, exact: true }).click();
 const bilde = (p, navn) => process.env.BILDER && p.screenshot({ path: `${process.env.BILDER}/${navn}.png`, fullPage: true });
 

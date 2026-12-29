@@ -2,7 +2,7 @@
  * Skoleår og ressursene i dem.
  *
  *   GET    /api/skolear                         årene som finnes
- *   POST   /api/skolear                         nytt, tomt år
+ *   POST   /api/skolear                         nytt år, tomt eller med en oppdiktet testskole
  *   GET    /api/skolear/{skolear}/grunnlag      alt i ett år
  *   PUT    /api/skolear/{skolear}/timerutenett
  *   PUT    /api/skolear/{skolear}/kalender
@@ -20,38 +20,18 @@ const { rute, TILGANG } = require('../lib/rute');
 const { Avvist } = require('../lib/avvist');
 const lager = require('../lib/lager');
 const G = require('../lib/grunnlag');
+const { blobnavn, lesSkolear, lesInnhold, hent } = require('../lib/skolear');
 const kalender = require('../lib/kalender');
 const { kontroller } = require('../lib/kontroll');
 const { importer } = require('../lib/importer');
+const { lagTestskole, STORRELSER } = require('../lib/testskole');
+const { miljonavn } = require('../lib/miljo');
 
 const FORSOK = 10;
-const blobnavn = skolear => `${skolear}/grunnlag.json`;
-
-function lesSkolear(request) {
-    const { skolear } = request.params;
-    if (!G.gyldigSkolear(skolear)) throw new Avvist('finnesIkke', 'Skoleåret finnes ikke.');
-    return skolear;
-}
-
 function lesType(request) {
     const { type } = request.params;
     if (!G.typeFinnes(type)) throw new Avvist('finnesIkke', 'Denne ressursen finnes ikke.');
     return type;
-}
-
-async function lesInnhold(request) {
-    let data = null;
-    try {
-        data = await request.json();
-    } catch { /* samme svar som for annet uventet innhold */ }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Avvist('ugyldig', 'Innholdet kunne ikke leses.');
-    return data;
-}
-
-async function hent(skolear) {
-    const x = await lager.lesMedMerke(blobnavn(skolear));
-    if (!x) throw new Avvist('finnesIkke', 'Skoleåret finnes ikke.');
-    return { ...x, data: G.oppgrader(x.data) };
 }
 
 /** Leser, endrer og skriver. Kom noen andre imellom, gjøres endringen på nytt på deres utgave. */
@@ -76,10 +56,12 @@ rute('skolearListe', {
 rute('skolearNytt', {
     metoder: ['POST'], sti: 'skolear', tilgang: TILGANG.PLANLEGGER,
     handler: async request => {
-        const { skolear } = await lesInnhold(request);
+        const { skolear, testskole } = await lesInnhold(request);
         if (!G.gyldigSkolear(skolear)) throw new Avvist('ugyldig', 'Skriv skoleåret som 2027-2028.');
+        // Oppdiktede skoler er til å prøve og måle med, og hører ikke hjemme i prod.
+        if (testskole && (miljonavn() === 'prod' || !STORRELSER.includes(testskole))) throw new Avvist('ugyldig', 'Testskolen finnes ikke.');
         await lager.klargjor();
-        const nytt = G.nyttGrunnlag(skolear);
+        const nytt = testskole ? lagTestskole(skolear, testskole) : G.nyttGrunnlag(skolear);
         if (!await lager.skrivHvisUendret(blobnavn(skolear), nytt, null)) throw new Avvist('konflikt', `Skoleåret ${skolear} finnes allerede.`);
         return { status: 201, jsonBody: nytt };
     }

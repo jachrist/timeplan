@@ -38,17 +38,6 @@ function container() {
     return klient.getContainerClient(CONTAINER);
 }
 
-/** Leser en JSON-blob. Gir null når den ikke finnes. */
-async function lesJson(navn) {
-    try {
-        const buf = await container().getBlobClient(navn).downloadToBuffer();
-        return JSON.parse(buf.toString('utf8'));
-    } catch (e) {
-        if (e.statusCode === 404) return null;
-        throw e;
-    }
-}
-
 async function skrivJson(navn, data) {
     const tekst = JSON.stringify(data);
     await container().getBlockBlobClient(navn).upload(tekst, Buffer.byteLength(tekst), {
@@ -56,7 +45,11 @@ async function skrivJson(navn, data) {
     });
 }
 
-/** Leser en JSON-blob med merket (ETag) som trengs for å skrive den trygt tilbake. */
+/**
+ * Leser en JSON-blob med merket (ETag) som trengs for å skrive den trygt tilbake.
+ * Leser i ett kall. downloadToBuffer() spør først om størrelsen, og kutter
+ * innholdet hvis noen skriver blobben imellom.
+ */
 async function lesMedMerke(navn) {
     try {
         const svar = await container().getBlobClient(navn).download();
@@ -68,6 +61,9 @@ async function lesMedMerke(navn) {
         throw e;
     }
 }
+
+/** Leser en JSON-blob. Gir null når den ikke finnes. */
+const lesJson = async navn => (await lesMedMerke(navn))?.data ?? null;
 
 /**
  * Skriver bare hvis blobben er uendret siden den ble lest. `merke` null betyr
@@ -94,9 +90,16 @@ async function mapper() {
     return ut;
 }
 
+/** Navnene på blobbene som begynner med `prefiks`. */
+async function finn(prefiks) {
+    const ut = [];
+    for await (const x of container().listBlobsFlat({ prefix: prefiks })) ut.push(x.name);
+    return ut;
+}
+
 const slett = navn => container().getBlobClient(navn).deleteIfExists();
 
 /** I drift er containeren laget av infra/main.bicep. Lokalt lages den ved behov. */
 const klargjor = () => (erDrift() ? Promise.resolve() : container().createIfNotExists());
 
-module.exports = { lagringsvalg, lesJson, skrivJson, lesMedMerke, skrivHvisUendret, mapper, slett, klargjor };
+module.exports = { lagringsvalg, lesJson, skrivJson, lesMedMerke, skrivHvisUendret, mapper, finn, slett, klargjor };
