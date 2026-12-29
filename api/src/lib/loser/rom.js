@@ -30,14 +30,20 @@ function velgRom(perTid, rom, apne) {
 /**
  * Bytter rom innenfor hvert tidspunkt, så klassene oftere får være i samme rom.
  * Tar aldri i bruk et større rom enn før, så antall rom og tomme plasser består.
+ * Å samle timer er bra bare i rom av timens egen type. Åpne spesialrom avlaster når
+ * de vanlige er fulle, og de timene spres, så ingen klasse får et slikt rom som sitt faste.
  */
 function samleKlassene(perTid, tildelt, rom, apne) {
-    const brukt = new Map(); // klasse og rom → antall timer
-    const tell = (k, r) => brukt.get(`${k} ${r.id}`) ?? 0;
-    const endre = (t, r, n) => { for (const k of t.klasser) brukt.set(`${k} ${r.id}`, tell(k, r) + n); };
+    const brukt = new Map(); // klasse, rom og fortegn → antall timer
+    const fortegn = (t, r) => (r.romtype === t.romtype ? 1 : -1);
+    // Egne timer og avlastning telles hver for seg: musikk i musikkrommet er ikke avlastning.
+    const nokkel = (k, t, r) => `${k} ${r.id} ${fortegn(t, r)}`;
+    const tell = (k, t, r) => brukt.get(nokkel(k, t, r)) ?? 0;
+    const endre = (t, r, n) => { for (const k of t.klasser) brukt.set(nokkel(k, t, r), tell(k, t, r) + n); };
     for (const [t, r] of tildelt) if (r) endre(t, r, 1);
-    /** Hvor mye bedre det blir om timen flyttes: summen av kvadrater belønner å samle. */
-    const gevinst = (t, fra, til) => t.klasser.reduce((s, k) => s + 2 * (tell(k, til) - tell(k, fra)) + 2, 0);
+    /** Hvor mye bedre det blir om timen flyttes: summen av kvadrater, med fortegn. */
+    const gevinst = (t, fra, til) => t.klasser.reduce((s, k) => s
+        + fortegn(t, til) * (2 * tell(k, t, til) + 1) - fortegn(t, fra) * (2 * tell(k, t, fra) - 1), 0);
     for (let runde = 0, endret = true; endret && runde < 30; runde++) {
         endret = false;
         for (const timer of perTid) for (const t of timer) {

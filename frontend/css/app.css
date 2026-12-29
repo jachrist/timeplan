@@ -69,3 +69,11 @@ pre { overflow-x: auto; margin: .25rem 0; font-size: .85rem; }
 progress { width: min(30rem, 100%); height: 1rem; accent-color: var(--aksent); }
 .tall { text-align: right !important; font-variant-numeric: tabular-nums; }
 details ul { margin: .25rem 0; padding-left: 1.25rem; }
+.knapp { display: inline-block; padding: .15rem .6rem; border: 1px solid var(--kant); border-radius: 3px; text-decoration: none; }
+.uke { width: 100%; table-layout: fixed; min-width: 40rem; }
+.uke th, .uke td { border: 1px solid var(--kant); padding: .4rem .5rem; vertical-align: top; text-align: left; overflow-wrap: break-word; }
+.uke th:first-child { width: 7.5rem; }
+.uke thead th { background: light-dark(#f3f5f8, #1c222b); }
+.uke small { display: block; font-weight: normal; }
+.varsel { border-left: 4px solid light-dark(#b7791f, #e0b050); padding: .25rem .75rem; margin: 1rem 0; }
+.maal { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding: 0; list-style: none; color: var(--dempet); }

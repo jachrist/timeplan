@@ -198,6 +198,6 @@ test('bytte av lærer mellom klasser vises når to utgaver er ulike', async () =
 
 test('en leser får ikke se ressursene', async () => {
     const p = await side('leser');
-    await p.getByText('Ingen timeplaner er publisert ennå.').waitFor();
+    await p.getByText(/Ingen timeplan er publisert for/).waitFor();
     assert.equal(await p.getByRole('button').count(), 0);
 });

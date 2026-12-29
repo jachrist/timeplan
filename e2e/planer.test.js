@@ -86,3 +86,68 @@ test('det som ikke kan gå opp, forklares', async () => {
     await bilde('umulig');
     assert.deepEqual(p.feil, []);
 });
+
+test('publiser, og en leser finner planen til en klasse og en lærer', async () => {
+    const kontekst = await nettleser.newContext({ viewport: { width: 1100, height: 850 } });
+    await kontekst.addCookies([{ name: 'roller', value: 'leser', url: server.adresse }]);
+    const l = await kontekst.newPage(), feil = [];
+    l.setDefaultTimeout(8000);
+    l.on('pageerror', e => feil.push(String(e)));
+    l.on('console', m => { if (m.type() === 'error') feil.push(m.text()); });
+    await l.goto(server.adresse); // forsiden sender lesere videre
+    await l.getByText(/Ingen timeplan er publisert for/).waitFor();
+    assert.deepEqual(await l.getByRole('navigation', { name: 'Hovedmeny' }).getByRole('link').allInnerTexts(), ['Timeplan', 'Status']);
+
+    await p.reload();
+    await p.getByRole('link', { name: /^Åpne/ }).first().click();
+    await p.getByText('Utkast').waitFor();
+    await p.getByText(/Ressursene er endret etter at planen ble laget/).waitFor(); // Lærer 01 fikk en lavere grense i testen over
+    await bilde('utkast');
+    await p.getByRole('button', { name: 'Publiser' }).click();
+    await p.locator('dialog').getByText(/1 ting stemmer ikke lenger/).waitFor();
+    await p.locator('dialog').getByRole('button', { name: 'Publiser' }).click();
+    await p.locator('#melding').getByText('Planen er publisert.').waitFor();
+    const plan = await p.evaluate(() => fetch('/api/skolear/2027-2028/publisert').then(r => r.json()).then(x => x.plan));
+    const navn = (type, id) => plan.grunnlag[type].find(x => x.id === id).navn;
+
+    await l.getByLabel('Skoleår').selectOption('2027-2028');
+    for (const [visning, type, hvem] of [['Klasse', 'klasser', '2B'], ['Lærer', 'laerere', 'Lærer 04'], ['Rom', 'rom', 'Gymsal 1']]) {
+        await l.getByLabel('Vis', { exact: true }).selectOption({ label: visning });
+        await l.getByLabel(visning, { exact: true }).selectOption({ label: hvem });
+        await l.getByRole('heading', { name: `${visning} ${hvem}` }).waitFor();
+        const { id } = plan.grunnlag[type].find(x => x.navn === hvem), dager = plan.grunnlag.timerutenett.dager;
+        const venter = plan.timer.filter(t => [t[type]].flat().includes(id)).map(t => `${dager.indexOf(t.dag)} ${t.nr} ${navn('fag', t.fag)}`).sort();
+        const vist = await l.locator('table.uke tbody tr').evaluateAll(rader => rader.flatMap((r, i) => [...r.querySelectorAll('td')].flatMap((c, d) => [...c.querySelectorAll('strong')].map(s => `${d} ${i + 1} ${s.textContent}`))));
+        assert.ok(venter.length > 5);
+        assert.deepEqual(vist.sort(), venter, hvem);
+    }
+    if (process.env.BILDER) { await l.getByLabel('Vis', { exact: true }).selectOption({ label: 'Klasse' }); await l.getByRole('heading', { name: 'Klasse 1A' }).waitFor(); await l.screenshot({ path: `${process.env.BILDER}/klasse.png` }); }
+    await l.getByLabel('Vis', { exact: true }).selectOption({ label: 'Hele skolen' });
+    await l.getByLabel('Dag').selectOption({ label: 'Tirsdag' });
+    await l.getByRole('heading', { name: 'Hele skolen, tirsdag' }).waitFor();
+    assert.equal(await l.locator('table.uke tbody strong').count(), plan.timer.filter(t => t.dag === 'tir').length);
+    if (process.env.BILDER) await l.screenshot({ path: `${process.env.BILDER}/skole.png` });
+
+    // Lenken i en rute går til læreren, og adressen kan deles
+    await l.getByRole('link', { name: 'Lærer 01' }).first().click();
+    await l.getByRole('heading', { name: 'Lærer 01' }).waitFor();
+    await l.reload();
+    await l.getByRole('heading', { name: 'Lærer 01' }).waitFor();
+    assert.deepEqual(feil, []);
+
+    // Den publiserte kan ikke slettes, og kan trekkes tilbake
+    await p.getByRole('link', { name: 'Alle planer' }).click();
+    await p.getByRole('row').getByText('Publisert').waitFor();
+    await bilde('planer-publisert');
+    await p.getByRole('button', { name: /^Slett/ }).first().click();
+    await p.locator('dialog').getByRole('button', { name: 'Slett' }).click();
+    await p.getByText('Planen er publisert. Trekk den tilbake').waitFor();
+    await p.locator('dialog').getByRole('button', { name: 'Avbryt' }).click();
+    await p.getByRole('link', { name: /^Åpne/ }).first().click();
+    await p.getByRole('button', { name: 'Trekk tilbake' }).click();
+    await p.locator('dialog').getByRole('button', { name: 'Trekk tilbake' }).click();
+    await p.locator('#melding').getByText('trukket tilbake').waitFor();
+    await l.reload();
+    await l.getByText('Ingen timeplan er publisert for 2027-2028 ennå.').waitFor();
+    assert.deepEqual(p.feil, []);
+});

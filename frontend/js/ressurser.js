@@ -187,7 +187,7 @@ async function start() {
     try {
         const meg = await visTopp('ressurser');
         if (!meg.planlegger) {
-            innhold.replaceChildren(h('p', {}, 'Ingen timeplaner er publisert ennå.'));
+            location.replace('/timeplan.html');
             return;
         }
         [aar, { miljo }] = await Promise.all([kall('skolear'), kall('ping')]);

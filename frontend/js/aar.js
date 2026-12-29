@@ -1,4 +1,4 @@
-/** Skoleåret brukeren sist valgte, så det følger med mellom sidene. */
+/** Skoleåret brukeren sist valgte, så det følger med mellom sidene. Ellers det som pågår, ellers det nyeste. */
 const NOKKEL = 'skolear';
 
 export function huskAar(skolear) {
@@ -7,5 +7,6 @@ export function huskAar(skolear) {
 export function forsteAar(aar) {
     let sist = null;
     try { sist = localStorage.getItem(NOKKEL); } catch { /* som over */ }
-    return aar.includes(sist) ? sist : aar[0];
+    const naa = new Date(), start = naa.getFullYear() - (naa.getMonth() < 7 ? 1 : 0);
+    return [sist, `${start}-${start + 1}`].find(a => aar.includes(a)) ?? aar[0];
 }

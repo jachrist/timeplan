@@ -4,6 +4,7 @@ import { kall } from './api.js';
 import { visTopp } from './topp.js';
 import { visDialog, visFeil, feilrute, dialog } from './dialog.js';
 import { forsteAar, huskAar } from './aar.js';
+import { KOLONNER, beste, tall } from './maaltall.js';
 
 const innhold = el('innhold');
 const SPOR_HVERT_MS = 2000;
@@ -14,8 +15,6 @@ let skolear, kjoringer = [], stopp = null;
 const sti = (...deler) => ['skolear', skolear, 'kjoringer', ...deler].map(encodeURIComponent).join('/');
 const erAktiv = k => k.status === 'venter' || k.status === 'kjorer';
 const tid = new Intl.DateTimeFormat('nb', { dateStyle: 'medium', timeStyle: 'short' });
-const tall = (n, desimaler = 0) => n.toLocaleString('nb', { minimumFractionDigits: desimaler, maximumFractionDigits: desimaler });
-const pst = n => `${tall(100 * n)} %`;
 
 const aktivBoks = h('div'), listeBoks = h('div'), melding = h('p', { id: 'melding', role: 'status' });
 
@@ -62,29 +61,22 @@ function startskjema() {
 
 // ---------- de som er ferdige ----------
 
-const KOLONNER = [
-    ['Rom i bruk', m => `${m.romIBruk} (minst ${m.romMinst})`, 'Antall rom planen trenger, og det laveste antallet som kan være mulig'],
-    ['Romsbruk', m => pst(m.romsbruk), 'Hvor stor del av uka rommene som er i bruk, er opptatt'],
-    ['Setefylling', m => pst(m.setefylling), 'Hvor stor del av plassene i rommene som er fylt'],
-    ['Hull, klasser', m => tall(m.klassehull), 'Ledige timer midt i dagen, alle klasser til sammen'],
-    ['Hull, lærere', m => tall(m.laererhull), 'Ledige timer midt i dagen, alle lærere til sammen'],
-    ['Fag to ganger samme dag', m => tall(m.sammeDag), 'Hvor ofte en klasse har samme fag flere ganger en dag'],
-    ['Rom per klasse', m => tall(m.romPerKlasse, 1), 'Hvor mange ulike vanlige klasserom en klasse er innom, i snitt']
-];
-
 function visListe(liste) {
     if (!liste.length) { listeBoks.replaceChildren(h('p', {}, 'Ingen planer er laget ennå.')); return; }
     const slettknapp = k => h('button', { type: 'button', 'aria-label': `Slett ${tid.format(new Date(k.bestilt))}`, onclick: () => slett(k) }, 'Slett');
+    const best = beste(liste.filter(k => k.maaltall).map(k => k.maaltall));
+    const verdi = (k, vis, i) => { const v = vis(k.maaltall); return h('td', { class: 'tall' }, v === best[i] ? h('strong', { title: 'Best av planene' }, v) : v); };
     const rad = k => h('tr', {}, h('th', { scope: 'row' }, tid.format(new Date(k.bestilt))),
         k.maaltall
-            ? [h('td', {}, STATUS[k.status], h('small', {}, ` (gyldig etter ${tall(k.gyldigEtterMs / 1000, 1)} s)`)), KOLONNER.map(([, vis]) => h('td', { class: 'tall' }, vis(k.maaltall)))]
+            ? [h('td', {}, k.publisert ? h('strong', {}, 'Publisert') : STATUS[k.status], h('small', {}, ` (gyldig etter ${tall(k.gyldigEtterMs / 1000, 1)} s)`)), KOLONNER.map(([, vis], i) => verdi(k, vis, i))]
             : h('td', { colspan: KOLONNER.length + 1 }, STATUS[k.status], k.feil && `: ${k.feil}`, k.brudd && forklaring(k.brudd)),
-        h('td', { class: 'handlinger' }, slettknapp(k)));
+        h('td', { class: 'handlinger' },
+            k.maaltall && h('a', { class: 'knapp', href: `/timeplan.html?${new URLSearchParams({ aar: skolear, plan: k.id })}`, 'aria-label': `Åpne ${tid.format(new Date(k.bestilt))}` }, 'Åpne'), ' ', slettknapp(k)));
     listeBoks.replaceChildren(h('section', { 'aria-label': 'Planer' }, h('h2', {}, 'Planer'), h('div', { class: 'rulle' }, h('table', { class: 'liste' },
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Bestilt'), h('th', { scope: 'col' }, 'Status'),
             KOLONNER.map(([navn, , hjelp]) => h('th', { scope: 'col', class: 'tall', title: hjelp }, navn)), h('th', { scope: 'col' }, h('span', { class: 'skjult' }, 'Handlinger')))),
         h('tbody', {}, liste.map(rad)))),
-    h('details', {}, h('summary', {}, 'Hva betyr tallene?'), h('dl', {}, KOLONNER.map(([navn, , hjelp]) => [h('dt', {}, navn), h('dd', {}, `${hjelp}.`)])))));
+    h('details', {}, h('summary', {}, 'Hva betyr tallene?'), h('p', {}, 'Det beste tallet i hver kolonne er uthevet.'), h('dl', {}, KOLONNER.map(([navn, , hjelp]) => [h('dt', {}, navn), h('dd', {}, `${hjelp}.`)])))));
 }
 function forklaring(brudd) {
     const vis = brudd.slice(0, 20);
@@ -95,9 +87,9 @@ function forklaring(brudd) {
 function slett(k) {
     visDialog('Slette planen?', h('p', {}, `Planen fra ${tid.format(new Date(k.bestilt))} blir slettet.`), 'Slett', async () => {
         await kall(sti(k.id), { metode: 'DELETE' });
+        await oppdater();
         dialog.close();
         melding.textContent = 'Slettet planen.';
-        await oppdater();
     });
 }
 
@@ -142,7 +134,7 @@ async function velgAar(nytt) {
 async function start() {
     try {
         const meg = await visTopp('planer');
-        if (!meg.planlegger) return void innhold.replaceChildren(h('p', {}, 'Ingen timeplaner er publisert ennå.'));
+        if (!meg.planlegger) return void location.replace('/timeplan.html');
         const aar = await kall('skolear');
         if (!aar.length) return void innhold.replaceChildren(h('p', {}, 'Ingen skoleår er opprettet ennå. ', h('a', { href: '/' }, 'Gå til ressurser')));
         innhold.replaceChildren(h('div', { class: 'verktoy' }, h('label', {}, 'Skoleår ',

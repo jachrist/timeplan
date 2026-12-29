@@ -196,6 +196,7 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 | `GET /api/skolear/{skolear}/planer/{id}` | Planen. Har samme id som kjøringen |
 | `PUT /api/skolear/{skolear}/planer/{id}/timer/{timeId}` | Flytt eller lås én time |
 | `POST /api/skolear/{skolear}/planer/{id}/publiser` | Gjør planen gjeldende |
+| `GET` og `DELETE /api/skolear/{skolear}/publisert` | Planen lesere får se, eller trekk den tilbake |
 
 ## 6. Løseren
 
@@ -241,7 +242,8 @@ den derfor «fant ingen gyldig plan» og viser timene som ikke gikk opp, ikke «
    tomme plasser, og fant alltid plass når det fantes. **Det forutsetter at
    «åpen for vanlige timer» settes per romtype.** Settes det per enkeltrom,
    svikter metoden i noen tilfeller. Derfor ligger valget på romtypen. Til slutt
-   stenges rom til færrest mulig er igjen, og klassene samles i så få rom som mulig.
+   stenges rom til færrest mulig er igjen, og klassene samles i så få vanlige rom
+   som mulig. Åpne spesialrom avlaster bare når de vanlige er fulle.
 3. **Kontroll.** En egen modul regner alle reglene på nytt fra resultatet. Den
    deler ikke kode med løseren, og en plan som ikke består, lagres ikke som gyldig.
 
@@ -322,7 +324,10 @@ stengt; ferier og planleggingsdager legger skolen inn selv.
 **Import.** Celler limt inn fra Excel, eller en CSV-fil. Rader kobles på navn, og
 ingenting slettes. Er det feil i én rad, importeres ingen.
 
-**Plan.** Vises per klasse, per lærer, per rom eller for hele skolen:
+**Plan.** Vises per klasse, per lærer, per rom eller for hele skolen. Lesere ser bare den
+publiserte planen, og API-et sender dem verken når lærere ikke kan, timegrenser eller
+elevtall. Er ressursene endret etter at planen ble laget, ser planleggeren hva som ikke
+lenger stemmer. Låsing og flytting kommer i fase 5:
 
 ```text
 ┌ Plan «Forslag 2» (utkast) ──── Vis: [Klasse ▾] [10A ▾]   [Publiser] ┐

@@ -7,10 +7,15 @@
  *   DELETE /api/skolear/{skolear}/kjoringer/{id}         sletter også planen
  *   POST   /api/skolear/{skolear}/kjoringer/{id}/avbryt
  *   GET    /api/skolear/{skolear}/planer/{id}
+ *   POST   /api/skolear/{skolear}/planer/{id}/publiser
+ *   GET    /api/skolear/{skolear}/publisert              det lesere får se
+ *   DELETE /api/skolear/{skolear}/publisert              trekk tilbake
  */
 const { app, output } = require('@azure/functions');
 const { randomInt, randomUUID } = require('node:crypto');
 const { rute, TILGANG } = require('../lib/rute');
+const { kontrollerPlan } = require('../lib/loser/plankontroll');
+const { forLesere } = require('../lib/visning');
 const { Avvist } = require('../lib/avvist');
 const { lesSkolear, lesInnhold, hent } = require('../lib/skolear');
 const { kontroller, grupper } = require('../lib/kontroll');
@@ -26,6 +31,15 @@ const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const LENGDER = { kort: 0.4, vanlig: 1, lang: 3 };
 const sekunderFor = (antallTimer, lengde) => Math.round(Math.min(150, Math.max(5, antallTimer / 20) * LENGDER[lengde]));
 
+/** Hvilken plan som gjelder: `{ id, publisert }`. Planen selv ligger der den alltid har ligget. */
+const publisertblob = skolear => `${skolear}/publisert.json`;
+
+async function hentPlan(skolear, id) {
+    const plan = await lager.lesJson(planblob(skolear, id));
+    if (!plan) throw new Avvist('finnesIkke', 'Fant ikke planen.');
+    return plan;
+}
+
 function lesId(request) {
     if (!ID.test(request.params.id)) throw new Avvist('finnesIkke', 'Fant ikke planen.');
     return request.params.id;
@@ -36,8 +50,8 @@ async function hentKjoring(request) {
     return { skolear, id, k };
 }
 async function alle(skolear) {
-    const k = await Promise.all((await lager.finn(`${skolear}/kjoringer/`)).map(lager.lesJson));
-    return k.filter(Boolean).map(vis).sort((a, b) => (a.bestilt < b.bestilt ? 1 : -1));
+    const [peker, ...k] = await Promise.all([publisertblob(skolear), ...await lager.finn(`${skolear}/kjoringer/`)].map(lager.lesJson));
+    return k.filter(Boolean).map(x => ({ ...vis(x), publisert: peker?.id === x.id })).sort((a, b) => (a.bestilt < b.bestilt ? 1 : -1));
 }
 
 rute('kjoringListe', {
@@ -87,19 +101,53 @@ rute('kjoringSlett', {
     handler: async request => {
         const { skolear, id, k } = await hentKjoring(request);
         if (erAktiv(k)) throw new Avvist('iBruk', 'Planen blir laget nå. Avbryt den før du sletter.');
+        if ((await lager.lesJson(publisertblob(skolear)))?.id === id) throw new Avvist('iBruk', 'Planen er publisert. Trekk den tilbake, eller publiser en annen, før du sletter.');
         await lager.slett(planblob(skolear, id));
         await lager.slett(kjoringsblob(skolear, id));
         return { jsonBody: await alle(skolear) };
     }
 });
 
-// Krever planlegger: planen har med grunnlaget, og viser når hver lærer ikke kan.
+/**
+ * Krever planlegger: planen har med grunnlaget, og viser når hver lærer ikke kan.
+ * `avvik` er det som ikke lenger stemmer, fordi ressursene er endret etterpå.
+ */
 rute('planHent', {
     metoder: ['GET'], sti: 'skolear/{skolear}/planer/{id}', tilgang: TILGANG.PLANLEGGER,
     handler: async request => {
-        const plan = await lager.lesJson(planblob(lesSkolear(request), lesId(request)));
-        if (!plan) throw new Avvist('finnesIkke', 'Fant ikke planen.');
-        return { jsonBody: plan };
+        const skolear = lesSkolear(request), id = lesId(request);
+        const [plan, { data: naa }, peker] = await Promise.all([hentPlan(skolear, id), hent(skolear), lager.lesJson(publisertblob(skolear))]);
+        return { jsonBody: { ...plan, publisert: peker?.id === id ? peker.publisert : null, avvik: kontrollerPlan(naa, plan.timer).map(b => b.melding) } };
+    }
+});
+
+rute('planPubliser', {
+    metoder: ['POST'], sti: 'skolear/{skolear}/planer/{id}/publiser', tilgang: TILGANG.PLANLEGGER,
+    handler: async request => {
+        const skolear = lesSkolear(request), id = lesId(request), plan = await hentPlan(skolear, id);
+        const brudd = kontrollerPlan(plan.grunnlag, plan.timer);
+        if (brudd.length) throw new Avvist('ugyldig', 'Planen bryter regler og kan ikke publiseres.', { detaljer: brudd.map(b => ({ felt: null, melding: b.melding })) });
+        const peker = { id, publisert: new Date().toISOString() };
+        await lager.skrivJson(publisertblob(skolear), peker);
+        return { jsonBody: peker };
+    }
+});
+
+/** Det eneste lesere får se av en plan. `plan` er null når ingen er publisert. */
+rute('publisertHent', {
+    metoder: ['GET'], sti: 'skolear/{skolear}/publisert', tilgang: TILGANG.LESER,
+    handler: async request => {
+        const skolear = lesSkolear(request), peker = await lager.lesJson(publisertblob(skolear));
+        const plan = peker && await lager.lesJson(planblob(skolear, peker.id));
+        return { jsonBody: { plan: plan ? forLesere(plan, peker.publisert) : null } };
+    }
+});
+
+rute('publisertTrekk', {
+    metoder: ['DELETE'], sti: 'skolear/{skolear}/publisert', tilgang: TILGANG.PLANLEGGER,
+    handler: async request => {
+        await lager.slett(publisertblob(lesSkolear(request)));
+        return { jsonBody: { plan: null } };
     }
 });
 

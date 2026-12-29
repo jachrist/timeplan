@@ -32,7 +32,7 @@ function lagOppgave(g) {
             elever: gr.elever, k, l, kf: gr.klasser.map(x => kf(x.id, gr.fag.id)), kan
         });
     }
-    const rom = g.rom.filter(r => r.aktiv).map(({ id, kapasitet, romtype }) => ({ id, kapasitet, romtype })).sort((a, b) => a.kapasitet - b.kapasitet);
+    const rom = g.rom.filter(r => r.aktiv).map(({ id, kapasitet, romtype }) => ({ id, kapasitet, romtype })).sort((a, b) => a.kapasitet - b.kapasitet || (b.romtype === VANLIG) - (a.romtype === VANLIG));
     return { dager, nr, D: dager.length, okter, S, antallKlasser: g.klasser.length, antallLaerere: g.laerere.length, antallKlassefag: klassefag.size, sperret, timer, rom, apne };
 }
 

@@ -13,9 +13,9 @@ test.before(async () => { stopp = await startAzurite(); });
 test.after(() => stopp());
 
 const AAR = '2027-2028';
-async function kall(navn, { params, body } = {}) {
+async function kall(navn, { params, body, roller = ['leser', 'planlegger'] } = {}) {
     const ctx = kontekst();
-    const svar = await registrerte.find(r => r.navn === navn).handler(foresporsel({ roller: ['leser', 'planlegger'], params: { skolear: AAR, ...params }, body }), ctx);
+    const svar = await registrerte.find(r => r.navn === navn).handler(foresporsel({ roller, params: { skolear: AAR, ...params }, body }), ctx);
     assert.notEqual(svar.status, 500, ctx.logg.join('\n'));
     return { status: svar.status ?? 200, data: svar.jsonBody, melding: [...ctx.extraOutputs.values()][0] };
 }
@@ -110,6 +110,50 @@ test('en kjøring uten livstegn vises som feilet og sperrer ikke for en ny', asy
     assert.equal((await status(m.id)).status, 'feilet');
     const ny = await bestill();
     await kall('kjoringAvbryt', { params: { id: ny.id } });
+});
+
+test('publisering: lesere ser planen, men ikke det som er privat, og bare gyldige planer slipper gjennom', async () => {
+    const leser = () => kall('publisertHent', { roller: ['leser'] });
+    assert.deepEqual((await leser()).data, { plan: null });
+    const a = await bestill(0.3);
+    await behandle(a, kontekst());
+    const params = { id: a.id };
+    assert.equal((await kall('planPubliser', { params, roller: ['leser'] })).status, 403);
+    assert.equal((await kall('planHent', { params, roller: ['leser'] })).status, 403);
+    assert.equal((await kall('planPubliser', { params: { id: '00000000-0000-0000-0000-000000000000' } })).status, 404);
+    assert.equal((await kall('planPubliser', { params })).status, 200);
+
+    const { plan } = (await leser()).data, { data: full } = await kall('planHent', { params });
+    assert.equal(plan.timer.length, full.timer.length);
+    assert.ok(full.publisert && full.grunnlag.laerere.some(l => l.kanIkke.length), 'testen må ha noe privat å lete etter');
+    assert.deepEqual(full.avvik, []);
+    const felt = new Set();
+    JSON.stringify(plan, (k, v) => { if (k && !/^\d+$/.test(k)) felt.add(k); return v; });
+    assert.deepEqual([...felt].sort(), ['dag', 'dager', 'fag', 'fra', 'grunnlag', 'id', 'klasser', 'laerere', 'laget', 'navn', 'nr', 'publisert', 'rom', 'skolear', 'til', 'timer', 'timerutenett']);
+
+    // En plan med regelbrudd: to timer i samme klasse samtidig
+    const odelagt = structuredClone(full), [t1, t2] = odelagt.timer.filter(t => t.klasser[0] === full.timer[0].klasser[0]);
+    Object.assign(t2, { dag: t1.dag, nr: t1.nr });
+    const id = '11111111-1111-1111-1111-111111111111';
+    await lager.skrivJson(planblob(AAR, id), { ...odelagt, id });
+    const avvist = await kall('planPubliser', { params: { id } });
+    assert.equal(avvist.status, 400);
+    assert.match(avvist.data.detaljer.map(d => d.melding).join(), /har 2 timer samtidig/);
+    assert.equal((await leser()).data.plan.id, a.id, 'den gamle gjelder fortsatt');
+    await lager.slett(planblob(AAR, id));
+
+    // Ressursene endres etterpå: planen står, og planleggeren får vite hva som ikke stemmer
+    const { data: g } = await kall('grunnlagHent'), u = g.undervisning[0];
+    const linje = { ...u.fag[0], timerPerUke: u.fag[0].timerPerUke - 1 };
+    const ny = await kall('ressursEndre', { params: { type: 'undervisning', id: u.id }, body: { ...u, fag: [linje, ...u.fag.slice(1)] } });
+    assert.match((await kall('planHent', { params })).data.avvik.join(), /har 5 timer i planen, men skal ha 4/);
+    await kall('ressursEndre', { params: { type: 'undervisning', id: u.id }, body: { ...u, versjon: ny.data.undervisning[0].versjon } });
+
+    assert.ok((await kall('kjoringListe')).data.find(k => k.id === a.id).publisert);
+    assert.equal((await kall('kjoringSlett', { params })).status, 409, 'den som gjelder, kan ikke slettes');
+    await kall('publisertTrekk');
+    assert.deepEqual((await leser()).data, { plan: null });
+    assert.equal((await kall('kjoringSlett', { params })).status, 200);
 });
 
 test('et grunnlag som ikke kan gå opp, avvises ved start, og forklares om det ble slik imens', async () => {

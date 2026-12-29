@@ -67,6 +67,27 @@ test('testskolene er lovlige, og den lille løses med få rom og uten hull', () 
     assert.ok(r.maaltall.romIBruk <= r.maaltall.romMinst + 1, JSON.stringify(r.maaltall));
 });
 
+test('åpne spesialrom avlaster bare når de vanlige er fulle, og blir ingen klasses faste rom', () => {
+    const g = lagTestskole('2027-2028', 'liten'), rom = new Map(g.rom.map(r => [r.id, r]));
+    let avlastet = 0;
+    for (let fro = 1; fro <= 4; fro++) {
+        const { timer } = los(g, { fro, maksTrekk: 100_000 }), vanlige = timer.filter(t => t.romtype === 'vanlig');
+        const iBruk = [...new Set(timer.map(t => t.rom))].map(id => rom.get(id)).filter(r => r.romtype === 'vanlig');
+        const borte = vanlige.filter(t => rom.get(t.rom).romtype !== 'vanlig');
+        avlastet += borte.length;
+        for (const t of borte) {
+            const opptatt = new Set(timer.filter(x => x.dag === t.dag && x.nr === t.nr).map(x => x.rom));
+            const elever = g.klasser.find(k => k.id === t.klasser[0]).antallElever;
+            assert.ok(!iBruk.some(r => !opptatt.has(r.id) && r.kapasitet >= elever), `frø ${fro}: ${t.id} er i ${t.rom} med ledig klasserom`);
+        }
+        for (const k of g.klasser) {
+            const har = l => l.filter(t => t.klasser.includes(k.id)).length;
+            assert.ok(har(borte) * 2 < har(vanlige), `frø ${fro}: ${k.navn} har ${har(borte)} av ${har(vanlige)} timer i spesialrom`);
+        }
+    }
+    assert.ok(avlastet > 0, 'testen må ha noe å se på');
+});
+
 test('samme frø og antall trekk gir samme plan', () => {
     const g = lagTestskole('2027-2028', 'liten'), kopi = structuredClone(g), kjor = fro => los(g, { fro, maksTrekk: 40_000 }).timer;
     assert.deepEqual(kjor(1), kjor(1));
@@ -108,6 +129,10 @@ test('rom: færrest mulig rom, og samling av klasser koster ingenting', () => {
         assert.ok(ulike() <= spredt + 1, `frø ${fro}`);
         for (const t of perTid) {
             assert.equal(new Set(t.map(x => tildelt.get(x))).size, t.length, 'to timer i samme rom');
+            const opptatt = new Set(t.map(x => tildelt.get(x)));
+            for (const x of t) if (x.romtype === 'vanlig' && tildelt.get(x).romtype === 'gym') {
+                assert.ok(!valgt.some(y => y.romtype === 'vanlig' && !opptatt.has(y) && y.kapasitet >= x.elever && y.kapasitet <= tildelt.get(x).kapasitet), `frø ${fro}: i gymsalen med ledig klasserom`);
+            }
             for (const x of t) { const y = tildelt.get(x); assert.ok(y.kapasitet >= x.elever && (y.romtype === x.romtype || (x.romtype === 'vanlig' && apne.has(y.romtype)))); }
         }
     }
