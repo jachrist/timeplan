@@ -132,7 +132,8 @@ export const TYPER = {
         hjelp: 'Hvilke klasser som har hvilke fag, hvor mange timer pr. uke, og hvem som underviser.',
         kolonner: [['Navn', (g, x) => x.navn], ['Klasser', (g, x) => navneliste(g, 'klasser', x.klasser)],
             ['Fag og timer pr. uke', (g, x) => x.fag.map(l => `${navnPaa(g, 'fag', l.fag)} ${l.timerPerUke}`
-                + (l.romtype ? ` (${navnPaa(g, 'romtyper', l.romtype)})` : '') + (l.grupper[0].klasser.length > 1 ? ' (sammen)' : '')).join(', ') || '–'],
+                + (l.romtype ? ` (${navnPaa(g, 'romtyper', l.romtype)})` : '') + (l.grupper[0].klasser.length > 1 ? ' (sammen)' : '')
+                + (x.fag.some(m => m !== l && m.fag === l.fag) ? ` for ${navneliste(g, 'klasser', l.grupper.flatMap(gr => gr.klasser))}` : '')).join(', ') || '–'],
             ['Uten lærer', (g, x) => x.fag.flatMap(l => l.grupper.filter(gr => !gr.laerere.length)
                 .map(gr => `${navneliste(g, 'klasser', gr.klasser)} ${navnPaa(g, 'fag', l.fag)}`)).join('; ') || '–'],
             ['Lærere', (g, x) => navneliste(g, 'laerere', [...new Set(x.fag.flatMap(l => l.grupper.flatMap(gr => gr.laerere)))])]],

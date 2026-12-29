@@ -5,6 +5,7 @@
  * gir et nytt ut, eller kaster Avvist. Grunnlaget som kommer inn, røres ikke.
  */
 const { Avvist } = require('./avvist');
+const kalender = require('./kalender');
 
 const VANLIG = 'vanlig';
 const DAGER = ['man', 'tir', 'ons', 'tor', 'fre', 'lør'];
@@ -21,9 +22,15 @@ function nyttGrunnlag(skolear) {
             // Et utgangspunkt skolen retter: 6 timer à 45 minutter fra 08:30, 10 minutter pause.
             timer: Array.from({ length: 6 }, (_, i) => ({ nr: i + 1, fra: kl(510 + i * 55), til: kl(555 + i * 55) }))
         },
+        kalender: kalender.nyKalender(skolear),
         romtyper: [{ id: VANLIG, versjon: 1, navn: 'Vanlig klasserom', apenForVanlige: false }],
         fag: [], klasser: [], laerere: [], rom: [], undervisning: []
     };
+}
+
+/** Fyller inn det som er kommet til etter at grunnlaget ble laget. */
+function oppgrader(g) {
+    return g.kalender ? g : { ...g, kalender: kalender.nyKalender(g.skolear) };
 }
 
 function gyldigSkolear(s) {
@@ -111,7 +118,7 @@ function lesUndervisning(r) {
         const storrelser = ut.grupper.map(g => g.klasser.length);
         if (!storrelser.length || storrelser.includes(0)) r.si(sted, 'Må gjelde minst én klasse.');
         else if (storrelser.length > 1 && storrelser.some(n => n > 1)) {
-            r.si(sted, 'Klassene må ha timene enten alle sammen eller hver for seg. Del opp i to undervisninger hvis noen skal være sammen og andre ikke.');
+            r.si(sted, 'Klassene må ha timene enten alle sammen eller hver for seg. Skal bare noen være sammen, sett opp faget på to linjer.');
         }
         return ut;
     });
@@ -134,6 +141,22 @@ function lesRutenett(r) {
         return { nr: i + 1, fra, til };
     });
     return { dager, timer };
+}
+
+function lesKalender(r, { min, maks }) {
+    const iAaret = d => kalender.gyldigDato(d) && d >= min && d <= maks;
+    const { start, slutt } = r.data;
+    if (!iAaret(start)) r.si('start', 'Må være en dato i skoleåret.');
+    if (!iAaret(slutt)) r.si('slutt', 'Må være en dato i skoleåret.');
+    else if (iAaret(start) && slutt <= start) r.si('slutt', 'Må være etter første skoledag.');
+    const stengt = r.liste('stengt').map((s, i) => {
+        const inn = new Innleser(s), arsak = inn.tekst('arsak'), { fra, til } = inn.data;
+        if (inn.feil.length) r.si(`stengt.${i}`, `Årsak: ${inn.feil[0].melding}`);
+        if (!iAaret(fra) || !iAaret(til)) r.si(`stengt.${i}`, 'Fra og til må være datoer i skoleåret.');
+        else if (til < fra) r.si(`stengt.${i}`, 'Siste dag må være etter første dag.');
+        return { fra, til, arsak };
+    });
+    return { start, slutt, stengt: stengt.sort((a, b) => (`${a.fra}${a.til}` < `${b.fra}${b.til}` ? -1 : 1)) };
 }
 
 // ---------- kryssjekker: det som avhenger av andre elementer ----------
@@ -273,7 +296,13 @@ function settRutenett(g, data) {
     return { ...g, timerutenett: { versjon: g.timerutenett.versjon + 1, ...verdier } };
 }
 
+function settKalender(g, data) {
+    const verdier = les(r => lesKalender(r, kalender.grenser(g.skolear)), data);
+    sjekkVersjon(g.kalender, data.versjon);
+    return { ...g, kalender: { versjon: g.kalender.versjon + 1, ...verdier } };
+}
+
 module.exports = {
-    VANLIG, DAGER, TYPER: Object.keys(LES), typeFinnes, gyldigSkolear, nyttGrunnlag,
-    opprett, oppdater, slett, settRutenett, kryssjekk
+    VANLIG, DAGER, TYPER: Object.keys(LES), typeFinnes, gyldigSkolear, nyttGrunnlag, oppgrader,
+    opprett, oppdater, slett, settRutenett, settKalender, kryssjekk
 };

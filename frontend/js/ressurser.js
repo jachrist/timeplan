@@ -3,22 +3,32 @@ import { h, el } from './dom.js';
 import { kall } from './api.js';
 import { visTopp } from './topp.js';
 import { TYPER, VANLIG, DAGNAVN, sortert } from './typer.js';
+import { kalenderside } from './kalender.js';
+import { kontrollside } from './kontroll.js';
+import { importdialog } from './importer.js';
 
 const RUTENETT = 'timerutenett';
+/** Fanene som ikke er en tabell med ressurser. */
+const SIDER = {
+    [RUTENETT]: ['Timerutenett', () => rutenett()],
+    kalender: ['Kalender', () => kalenderside(verktoy())],
+    kontroll: ['Kontroll', () => kontrollside(verktoy())]
+};
 const innhold = el('innhold'), dialog = el('dialog');
 let aar = [], g = null;
 
 const sti = (...deler) => ['skolear', g.skolear, ...deler].map(encodeURIComponent).join('/');
 const aktivFane = () => {
     const f = location.hash.slice(1);
-    return f === RUTENETT || Object.hasOwn(TYPER, f) ? f : RUTENETT;
+    return Object.hasOwn(SIDER, f) || Object.hasOwn(TYPER, f) ? f : RUTENETT;
 };
 
 // ---------- side ----------
 
 function tegn(melding = '') {
     const fane = aktivFane();
-    const faner = [[RUTENETT, 'Timerutenett'], ...Object.entries(TYPER).map(([id, t]) => [id, `${t.fane} (${g[id].length})`])];
+    const side = id => [id, SIDER[id][0]];
+    const faner = [side(RUTENETT), side('kalender'), ...Object.entries(TYPER).map(([id, t]) => [id, `${t.fane} (${g[id].length})`]), side('kontroll')];
     innhold.replaceChildren(
         h('div', { class: 'verktoy' },
             h('label', {}, 'Skoleår ', h('select', { value: g.skolear, onchange: e => velgAar(e.target.value) }, aar.map(a => h('option', { value: a }, a)))),
@@ -26,13 +36,14 @@ function tegn(melding = '') {
         h('nav', { class: 'faner', 'aria-label': 'Ressurser' },
             faner.map(([id, navn]) => h('a', { href: `#${id}`, 'aria-current': id === fane ? 'page' : null }, navn))),
         h('p', { id: 'melding', role: 'status' }, melding),
-        fane === RUTENETT ? rutenett() : tabell(fane));
+        Object.hasOwn(SIDER, fane) ? SIDER[fane][1]() : tabell(fane));
 }
 
 function tabell(type) {
     const t = TYPER[type], rader = sortert(g[type]);
     return h('section', { 'aria-label': t.fane },
-        h('div', { class: 'verktoy' }, h('button', { type: 'button', class: 'hoved', onclick: () => rediger(type) }, t.ny)),
+        h('div', { class: 'verktoy' }, h('button', { type: 'button', class: 'hoved', onclick: () => rediger(type) }, t.ny),
+            h('button', { type: 'button', onclick: () => importdialog(type, verktoy()) }, 'Importer fra regneark')),
         t.hjelp && h('p', { class: 'dempet' }, t.hjelp),
         rader.length === 0 ? h('p', {}, 'Ingen er registrert ennå.')
             : h('div', { class: 'rulle' }, h('table', { class: 'liste' },
@@ -46,6 +57,9 @@ function tabell(type) {
 }
 
 // ---------- dialoger ----------
+
+/** Det sidene i egne filer trenger. Lages på nytt ved hver tegning, så `g` er den gjeldende. */
+const verktoy = () => ({ g, sti, visDialog, ferdig, lukk: () => dialog.close(), rediger });
 
 function visFeil(boks, feil) {
     boks.querySelectorAll('.ugyldig').forEach(n => n.classList.remove('ugyldig'));

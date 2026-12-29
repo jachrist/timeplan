@@ -5,6 +5,10 @@
  *   POST   /api/skolear                         nytt, tomt år
  *   GET    /api/skolear/{skolear}/grunnlag      alt i ett år
  *   PUT    /api/skolear/{skolear}/timerutenett
+ *   PUT    /api/skolear/{skolear}/kalender
+ *   GET    /api/skolear/{skolear}/kalender      hver dato, og antall skoledager
+ *   GET    /api/skolear/{skolear}/kontroll      forhåndskontrollen
+ *   POST   /api/skolear/{skolear}/import/{type} CSV, prøvd eller lagret
  *   POST   /api/skolear/{skolear}/{type}
  *   PUT    /api/skolear/{skolear}/{type}/{id}
  *   DELETE /api/skolear/{skolear}/{type}/{id}?versjon=n
@@ -16,6 +20,9 @@ const { rute, TILGANG } = require('../lib/rute');
 const { Avvist } = require('../lib/avvist');
 const lager = require('../lib/lager');
 const G = require('../lib/grunnlag');
+const kalender = require('../lib/kalender');
+const { kontroller } = require('../lib/kontroll');
+const { importer } = require('../lib/importer');
 
 const FORSOK = 10;
 const blobnavn = skolear => `${skolear}/grunnlag.json`;
@@ -44,7 +51,7 @@ async function lesInnhold(request) {
 async function hent(skolear) {
     const x = await lager.lesMedMerke(blobnavn(skolear));
     if (!x) throw new Avvist('finnesIkke', 'Skoleåret finnes ikke.');
-    return x;
+    return { ...x, data: G.oppgrader(x.data) };
 }
 
 /** Leser, endrer og skriver. Kom noen andre imellom, gjøres endringen på nytt på deres utgave. */
@@ -89,6 +96,39 @@ rute('timerutenettLagre', {
     handler: async request => {
         const skolear = lesSkolear(request), data = await lesInnhold(request);
         return { jsonBody: await endre(skolear, g => G.settRutenett(g, data)) };
+    }
+});
+
+rute('kalenderLagre', {
+    metoder: ['PUT'], sti: 'skolear/{skolear}/kalender', tilgang: TILGANG.PLANLEGGER,
+    handler: async request => {
+        const skolear = lesSkolear(request), data = await lesInnhold(request);
+        return { jsonBody: await endre(skolear, g => G.settKalender(g, data)) };
+    }
+});
+
+rute('kalenderHent', {
+    metoder: ['GET'], sti: 'skolear/{skolear}/kalender', tilgang: TILGANG.LESER,
+    handler: async request => ({ jsonBody: kalender.oversikt((await hent(lesSkolear(request))).data) })
+});
+
+rute('kontroll', {
+    metoder: ['GET'], sti: 'skolear/{skolear}/kontroll', tilgang: TILGANG.PLANLEGGER,
+    handler: async request => ({ jsonBody: kontroller((await hent(lesSkolear(request))).data) })
+});
+
+/** `{ tekst, prov: true }` sier hva som ville skjedd, uten å lagre. */
+rute('ressursImport', {
+    metoder: ['POST'], sti: 'skolear/{skolear}/import/{type}', tilgang: TILGANG.PLANLEGGER,
+    handler: async request => {
+        const skolear = lesSkolear(request), type = lesType(request), { tekst, prov } = await lesInnhold(request);
+        if (typeof tekst !== 'string' || tekst.length > 1_000_000) throw new Avvist('ugyldig', 'Teksten mangler eller er for lang.');
+        let svar;
+        const kjor = g => { svar = importer(g, type, tekst, randomUUID); return svar.grunnlag; };
+        if (prov) kjor((await hent(skolear)).data);
+        else await endre(skolear, kjor);
+        const { grunnlag, ...antall } = svar;
+        return { jsonBody: prov ? antall : { ...antall, grunnlag } };
     }
 });
 

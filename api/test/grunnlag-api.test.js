@@ -76,3 +76,24 @@ test('timerutenett lagres', async () => {
 test('lesere ser skoleår, men ikke grunnlaget med lærerne', async () => {
     assert.equal((await kall('grunnlagHent', { roller: ['leser'] })).status, 403);
 });
+
+test('kalender, kontroll og import gjennom API-et', async () => {
+    const params = { skolear: '2028-2029' }, fagParams = { ...params, type: 'fag' };
+    const { data: g } = await kall('grunnlagHent', { params });
+    const { versjon, ...k } = g.kalender;
+    const ny = await kall('kalenderLagre', { params, body: { ...k, stengt: [], versjon } });
+    assert.equal(ny.data.kalender.versjon, versjon + 1);
+    assert.equal((await kall('kalenderLagre', { params, body: { ...k, versjon } })).status, 409);
+    assert.ok((await kall('kalenderHent', { params, roller: ['leser'] })).data.antall > 180);
+    assert.equal((await kall('kontroll', { params, roller: ['leser'] })).status, 403);
+    assert.equal((await kall('kontroll', { params })).data[0].regel, 'tomt');
+
+    const tekst = 'Navn\nNorsk\nEngelsk';
+    assert.deepEqual((await kall('ressursImport', { params: fagParams, body: { tekst, prov: true } })).data, { nye: 2, endret: 0, uendret: 0 });
+    assert.equal((await kall('grunnlagHent', { params })).data.fag.length, 0, 'prøving lagrer ikke');
+    assert.equal((await kall('ressursImport', { params: fagParams, body: { tekst } })).data.grunnlag.fag.length, 2);
+    assert.equal((await kall('grunnlagHent', { params })).data.fag.length, 2);
+    assert.equal((await kall('ressursImport', { params: fagParams, body: {} })).status, 400);
+    assert.equal((await kall('ressursImport', { params: fagParams, body: { tekst }, roller: ['leser'] })).status, 403);
+    assert.equal((await kall('ressursImport', { params: { ...params, type: 'x' }, body: { tekst } })).status, 404);
+});

@@ -53,3 +53,16 @@ input, select { font: inherit; padding: .3rem .4rem; max-width: 100%; }
 .feil p, .feil ul { margin: .25rem 0; }
 .ugyldig { outline: 2px solid light-dark(#b3261e, #f2b8b5); outline-offset: 3px; }
 #melding:empty { display: none; }
+.maaneder { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; }
+.maaneder h3 { font-size: 1rem; margin: 0 0 .25rem; }
+.maaneder table { width: 100%; table-layout: fixed; }
+.maaneder th { font-weight: normal; color: var(--dempet); font-size: .85rem; }
+.maaneder td { padding: 1px; text-align: center; }
+.maaneder button { width: 100%; min-height: 2rem; padding: .1rem; border: 1px solid var(--kant); border-radius: 3px; background: transparent; color: inherit; }
+.maaneder .stengt { background: light-dark(#f6d5d2, #5b2723); text-decoration: line-through; }
+.maaneder .utenfor { color: var(--dempet); border-color: transparent; }
+.merknader { padding-left: 0; list-style: none; }
+.merknader li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; align-items: baseline; padding: .4rem 0 .4rem .75rem; margin-bottom: .4rem; border-left: 4px solid light-dark(#b7791f, #e0b050); }
+.merknader.alvor li { border-color: light-dark(#b3261e, #f2b8b5); }
+textarea { font: .9rem/1.4 ui-monospace, monospace; width: 100%; padding: .4rem; }
+pre { overflow-x: auto; margin: .25rem 0; font-size: .85rem; }

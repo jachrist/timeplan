@@ -98,7 +98,8 @@ Eksempelet gir 4 mattetimer og 2 kroppsøvingstimer for hver av de to klassene.
 Hver **gruppe** er klassene, lærerne og timeantallet som hører sammen i en time.
 Normalt er det én klasse per gruppe. Skal klassene i en undervisning unntaksvis
 ha et fag sammen, står alle i samme gruppe. Skal bare noen av dem være sammen,
-registreres det som en egen undervisning.
+står faget på to linjer, med hver sine klasser. Det samme gjelder når klassene har
+ulikt antall timer.
 
 Et fag kan deles på romtyper, for eksempel naturfag med 2 timer i vanlig klasserom
 og 1 time i naturfagrom. Trenger et fag ett bestemt rom, får rommet sin egen type.
@@ -186,7 +187,9 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 | `POST /api/skolear/{skolear}/{type}` | Nytt fag, ny klasse, lærer, undervisning, romtype eller nytt rom |
 | `PUT` og `DELETE /api/skolear/{skolear}/{type}/{id}` | Endre eller slette ett element |
 | `PUT /api/skolear/{skolear}/kalender` og `/timerutenett` | Lagre hele kalenderen eller rutenettet |
+| `GET /api/skolear/{skolear}/kalender` | Hver dato, og antall skoledager |
 | `GET /api/skolear/{skolear}/kontroll` | Forhåndskontrollen (6.2) |
+| `POST /api/skolear/{skolear}/import/{type}` | Importer fra regneark, eller prøv uten å lagre |
 | `POST /api/skolear/{skolear}/kjoringer` | Start planlegging, svarer 202 med id |
 | `GET` og `DELETE /api/skolear/{skolear}/kjoringer/{id}` | Framdrift, eller avbryt |
 | `GET /api/skolear/{skolear}/planer` og `/planer/{id}` | Planer |
@@ -309,8 +312,12 @@ fordi undervisning og lærere har for mange felt til en tabellrad:
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-**Kalender.** Årsoversikt der man klikker eller drar for å stenge dager, med
-antall skoledager per ukedag.
+**Kalender.** Årsoversikt der man klikker på en dag for å stenge den, og en dialog
+for perioder. Viser antall skoledager per ukedag. Nye skoleår får helligdagene
+stengt; ferier og planleggingsdager legger skolen inn selv.
+
+**Import.** Celler limt inn fra Excel, eller en CSV-fil. Rader kobles på navn, og
+ingenting slettes. Er det feil i én rad, importeres ingen.
 
 **Plan.** Vises per klasse, per lærer, per rom eller for hele skolen:
 
