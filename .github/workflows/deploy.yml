@@ -1,0 +1,69 @@
+name: Deploy
+
+# Oppsett av GitHub-miljøene: docs/OPPSETT.md, trinn 5.
+on:
+  workflow_dispatch:
+    inputs:
+      miljo:
+        description: Miljø
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write # innlogging i Azure uten lagret hemmelighet
+
+concurrency: deploy-${{ inputs.miljo }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.miljo }}
+    env:
+      MILJO: ${{ inputs.miljo }}
+      AAD_TENANT_ID: ${{ vars.AAD_TENANT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+        working-directory: api
+      - run: npm test
+        working-directory: api
+      - run: node scripts/bygg.js "$MILJO"
+      - run: npm prune --omit=dev
+        working-directory: api
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Rull ut API-et
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.API_NAVN }}
+          package: api
+          respect-funcignore: true
+
+      - name: Rull ut nettsiden
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.SWA_TOKEN }}
+          action: upload
+          app_location: frontend
+          api_location: ''
+          output_location: ''
+          skip_app_build: true
+
+      - name: Kontroller at riktig versjon svarer
+        env:
+          SWA_ADRESSE: ${{ vars.SWA_ADRESSE }}
+          API_ADRESSE: ${{ vars.API_ADRESSE }}
+        run: bash scripts/royktest.sh "$SWA_ADRESSE" "$API_ADRESSE" "$GITHUB_SHA"

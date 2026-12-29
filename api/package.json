@@ -1,0 +1,21 @@
+{
+  "name": "timeplan-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API for Timeplan",
+  "main": "src/index.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "func start",
+    "test": "node --test --test-reporter=spec \"test/*.test.js\"",
+    "azurite": "azurite --silent --disableTelemetry --skipApiVersionCheck --location ../.azurite"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.14.0",
+    "@azure/identity": "^4.0.0",
+    "@azure/storage-blob": "^12.0.0"
+  },
+  "devDependencies": {
+    "azurite": "^3.35.0"
+  }
+}

@@ -1,3 +1,11 @@
 node_modules/
 local.settings.json
 .azurite/
+__azurite*
+__blobstorage__/
+__queuestorage__/
+
+# Skrives av scripts/bygg.js
+api/src/bygg.json
+frontend/js/bygg.js
+frontend/staticwebapp.config.json

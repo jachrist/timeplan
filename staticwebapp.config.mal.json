@@ -1,0 +1,37 @@
+{
+  "routes": [
+    { "route": "/api/ping", "allowedRoles": ["anonymous"] },
+    { "route": "/api/roller-swa", "allowedRoles": ["anonymous"] },
+    { "route": "/api/meg", "allowedRoles": ["authenticated"] },
+    { "route": "/api/*", "methods": ["POST", "PUT", "PATCH", "DELETE"], "allowedRoles": ["planlegger"] },
+    { "route": "/api/*", "allowedRoles": ["leser", "planlegger"] },
+    { "route": "/js/bygg.js", "allowedRoles": ["anonymous"] },
+    { "route": "/css/*", "allowedRoles": ["anonymous"] },
+    { "route": "/ingen-tilgang.html", "allowedRoles": ["anonymous"] },
+    { "route": "/*", "allowedRoles": ["leser", "planlegger"] }
+  ],
+  "auth": {
+    "rolesSource": "/api/roller-swa",
+    "identityProviders": {
+      "azureActiveDirectory": {
+        "registration": {
+          "openIdIssuer": "https://login.microsoftonline.com/{{AAD_TENANT_ID}}/v2.0",
+          "clientIdSettingName": "AAD_CLIENT_ID",
+          "clientSecretSettingName": "AAD_CLIENT_SECRET"
+        },
+        "login": { "loginParameters": ["prompt=select_account"] }
+      }
+    }
+  },
+  "responseOverrides": {
+    "401": { "statusCode": 302, "redirect": "/.auth/login/aad?post_login_redirect_uri=.referrer" },
+    "403": { "statusCode": 403, "rewrite": "/ingen-tilgang.html" }
+  },
+  "globalHeaders": {
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  }
+}

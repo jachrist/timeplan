@@ -1,0 +1,18 @@
+[
+  {
+    "id": "6f0b8b0e-5c1b-4d53-9a52-0c6d3c1f7a01",
+    "allowedMemberTypes": ["User"],
+    "displayName": "Leser",
+    "description": "Kan se timeplaner",
+    "value": "Timeplan.Leser",
+    "isEnabled": true
+  },
+  {
+    "id": "6f0b8b0e-5c1b-4d53-9a52-0c6d3c1f7a02",
+    "allowedMemberTypes": ["User"],
+    "displayName": "Planlegger",
+    "description": "Kan endre ressurser, lage timeplaner og publisere",
+    "value": "Timeplan.Planlegger",
+    "isEnabled": true
+  }
+]
