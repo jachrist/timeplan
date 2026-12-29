@@ -108,9 +108,11 @@ Gi deg selv `Planlegger`. Rollen gjelder fra neste innlogging.
 ### 4. Gi GitHub lov til å rulle ut
 
 GitHub logger inn uten lagret hemmelighet, og bare fra dette miljøet i dette repoet:
+Tallene i `subject` er GitHubs faste id-er for eieren og repoet. Stopper
+utrullingen med `AADSTS700213`, står den riktige verdien i feilmeldingen.
 
 ```bash
-GHID=$(az ad app create --display-name "Timeplan utrulling ($MILJO)" --query appId -o tsv); az ad sp create --id $GHID -o none; az ad app federated-credential create --id $GHID -o none --parameters "{\"name\":\"github-$MILJO\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"repo:jachrist/timeplan:environment:$MILJO\",\"audiences\":[\"api://AzureADTokenExchange\"]}"
+GHID=$(az ad app create --display-name "Timeplan utrulling ($MILJO)" --query appId -o tsv); az ad sp create --id $GHID -o none; az ad app federated-credential create --id $GHID -o none --parameters "{\"name\":\"github-$MILJO\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"repo:jachrist@66685668/timeplan@1516833727:environment:$MILJO\",\"audiences\":[\"api://AzureADTokenExchange\"]}"
 ```
 
 ```bash
