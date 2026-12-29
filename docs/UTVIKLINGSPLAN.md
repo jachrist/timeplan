@@ -8,7 +8,7 @@ prøves, og er ferdig når akseptansekravene er oppfylt i `dev`.
 | Fase | Leverer | Ferdig når |
 |---|---|---|
 | **0. Grunnmur** | Repostruktur, CI, ressurser i Azure, deploy, innlogging, `/api/ping` | `/api/ping` viser riktig commit gjennom Static Web App-en. Et direkte kall til Function App-en avvises. API-et leser og skriver en blob med managed identity. En kømelding blir behandlet. **Flex Consumption som lenket backend er bekreftet, eller reserven valgt** |
-| **1. Ressurser** | Registrere og redigere fag, klasser, lærere, undervisning, rom og timerutenett | Alt kan opprettes, endres og slettes. Ugyldige verdier avvises med forklaring. To samtidige brukere mister ikke hverandres endringer |
+| **1. Ressurser** | Registrere og redigere fag, klasser, lærere, undervisning, romtyper, rom og timerutenett | Alt kan opprettes, endres og slettes. Ugyldige verdier avvises med forklaring. To samtidige brukere mister ikke hverandres endringer |
 | **2. Kalender og kontroll** | Årskalender, forhåndskontroll, import fra regneark (CSV) | Skoledager stemmer med en håndtelt kalender. Hver regel i forhåndskontrollen har et eksempel som utløser den |
 | **3. Løser** | Løser, uavhengig kontrollmodul, kjøring via kø, framdrift og avbryt | Kravene i 3.3 er oppfylt, **målt i Azure** |
 | **4. Planvisning** | Visning per klasse, lærer, rom og skole, måltall, sammenligning av planer, publisering | En leser finner planen til en klasse og en lærer. En plan med regelbrudd kan ikke publiseres |
@@ -19,8 +19,8 @@ prøves, og er ferdig når akseptansekravene er oppfylt i `dev`.
 Fase 0 kommer først fordi den avklarer plattformrisikoen. Fase 3 trenger bare
 datamodellen fra fase 1, og kan derfor utvikles parallelt med fase 2.
 
-**Første brukbare versjon er fase 0–4**, med lærere. Senere, etter behov:
-spesialrom og egne planer for korte uker.
+**Første brukbare versjon er fase 0–4**, med lærere og
+spesialrom. Senere, etter behov: egne planer for korte uker.
 
 ## 2. Repostruktur
 
@@ -54,26 +54,28 @@ en plan ut, og kan derfor testes og måles uten Azure.
 Resultatet er tilfeldig styrt, så testene sjekker egenskaper, ikke en bestemt plan:
 
 - **Kontrollmodulen testes først**, med håndlagde planer som bryter nøyaktig én
-  regel hver, også dobbeltbooket lærer og time på lærerens fridag. Alle de andre løsertestene hviler på den.
+  regel hver, også dobbeltbooket lærer, time på lærerens
+  fridag og time i feil romtype. Alle de andre løsertestene hviler på den.
 - **Egenskaper:** Mange tilfeldige små skoler løses, og hver plan må bestå
   kontrollmodulen og ha riktig antall timer.
 - **Fasit:** For svært små skoler prøves alle mulige planer. Finnes det en
   gyldig, skal løseren finne den. Forhåndskontrollen skal aldri avvise en skole
   som har en løsning.
-- **Romfordeling:** Sammenlignes med alle mulige fordelinger for få rom.
+- **Romfordeling:** Sammenlignes med alle mulige fordelinger for få rom, med
+  og uten romtyper som er åpne for vanlige timer.
 - **Gjentakbarhet:** Samme frø og samme antall trekk gir samme plan. Testene
   stopper derfor på antall trekk, ikke på tid.
 - **Umulige skoler** gir riktig forklaring, ikke en evig kjøring.
 
 ### 3.3 Akseptansekrav for løseren
 
-Målt i Azure på testskolene med lærere, fem frø hver. Alle fem må bestå:
+Målt i Azure på testskolene med lærere og spesialrom, fem frø hver. Alle fem må bestå:
 
 | Skole | Gyldig plan innen | Rom i bruk etter full kjøring |
 |---|---|---|
 | Liten (9 klasser) | 10 s | Høyst 1 over nedre grense |
 | Middels (18 klasser) | 30 s | Høyst 1 over nedre grense |
-| Stor (40 klasser) | 2 min | Høyst 3 over nedre grense |
+| Stor (40 klasser) | 2 min | Høyst 2 over nedre grense |
 
 Kravene er romslige sammenlignet med forprøven, fordi Azure er tregere enn
 utviklingsmaskinen. De justeres etter første måling.
@@ -100,7 +102,7 @@ utviklingsmaskinen. De justeres etter første måling.
 
 ## 5. Trengs for å starte fase 0
 
-1. Ingen flere faglige svar. Spørsmål 1–3 i skissen avklares før fase 3.
+1. Ingen flere faglige svar. De åpne spørsmålene i skissen har standardvalg.
 2. Azure-abonnement og ressursgruppe, og hvem som skal kunne logge inn.
 3. Rettigheter til å opprette Static Web App (Standard), Function App,
    lagringskonto, managed identity og rolletildelinger.

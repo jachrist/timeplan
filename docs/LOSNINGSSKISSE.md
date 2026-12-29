@@ -10,30 +10,35 @@ og færre plasser står tomme. Ukeplanen rulles ut på datoene i kalenderen.
 Arkitekturen er den samme som i `skjema-swa`: Static Web App for frontend og
 innlogging, en lenket Azure Function App for API-et, og Blob Storage for data.
 
-## 2. Åpne spørsmål
+## 2. Avklaringer og åpne spørsmål
 
-**Avklart:** Lærere er med fra første versjon.
+**Avklart med oppdragsgiver:**
 
-Skissen har et standardvalg for hvert av de andre spørsmålene, så arbeidet kan
-starte. De tre første bør avklares før løseren bygges (fase 3).
+- Lærere er med fra første versjon.
+- Skolen fordeler selv lærere på fag og klasser før planen lages. Løseren finner
+  bare tid og rom.
+- Klassene har undervisning hver for seg. At flere klasser har en time sammen,
+  kan registreres som unntak.
+- Noen fag trenger spesialrom, og det håndteres med romtyper.
+
+**Åpent.** Ingen av disse stopper arbeidet:
 
 | # | Spørsmål | Standardvalg i skissen | Hvorfor det betyr noe |
 |---|---|---|---|
-| 1 | Hvem bestemmer **hvilken lærer** som har hvilket fag i hvilken klasse? | Brukeren, før planen lages. Løseren velger bare tid og rom | Skal løseren også fordele lærerne, blir oppgaven mye større, og hver lærer må ha registrert kompetanse |
-| 2 | Når flere klasser står i samme undervisning, har de timen **sammen** eller **hver for seg**? | Velges per fag, «hver for seg» er forvalgt | Sammen gir én time i ett stort rom. Hver for seg gir én time per klasse |
-| 3 | Trenger noen fag **spesialrom** (gymsal, naturfagrom)? | Nei, bare kapasitet teller | Endrer hvordan rom fordeles, se 6.3 |
-| 4 | Hva skjer i **uker med fridager**? | Ukeplanen ligger fast. Timer på fridager faller bort og vises i et årsregnskap | Alternativet er egne planer for korte uker |
-| 5 | Hva er **god romutnyttelse**? | Først færrest mulig rom i bruk, deretter færrest tomme plasser | Se 6.4: antall romtimer er gitt av undervisningen og kan ikke optimaliseres |
+| 1 | Hvilke **romtyper** finnes, og kan noen av dem også brukes til vanlige timer? | Gymsal, naturfagrom, kunst og håndverk og musikkrom, alle bare til egne fag | Romtyper registreres av skolen, så dette trengs bare for testdata |
+| 2 | Hva skjer i **uker med fridager**? | Ukeplanen ligger fast. Timer på fridager faller bort og vises i et årsregnskap | Alternativet er egne planer for korte uker |
+| 3 | Hva er **god romutnyttelse**? | Først færrest mulig rom i bruk, deretter færrest tomme plasser | Se 6.4: antall romtimer er gitt av undervisningen og kan ikke optimaliseres |
 
 ## 3. Begreper og datamodell
 
 | Ressurs | Innhold | Regler |
 |---|---|---|
-| **Fag** | navn | Eget register, så «Matte» og «Matematikk» ikke blir to fag |
+| **Fag** | navn, romtype faget krever | Eget register, så «Matte» og «Matematikk» ikke blir to fag |
 | **Klasse** | navn, antall elever, fag klassen skal ha | Antall > 0 |
 | **Lærer** | navn eller initialer, høyeste antall timer pr. uke, tidspunkter læreren ikke kan | Ingen årsak til fravær lagres, se 3.1 |
-| **Undervisning** | navn, klasser, og per fag: timer pr. uke, sammen/hver for seg, og lærer(e) for hver gruppe | Hver klasse må ha faget. Samme klasse og fag kan bare stå i én undervisning |
-| **Rom** | navn, kapasitet, aktiv | Kapasitet > 0 |
+| **Undervisning** | navn, klasser, og per fag: timer pr. uke, lærer(e) for hver klasse, eventuelt timer i en annen romtype enn fagets | Hver klasse må ha faget. Samme klasse og fag kan bare stå i én undervisning |
+| **Romtype** | navn, og om typen også kan brukes til vanlige timer | «Vanlig» finnes alltid |
+| **Rom** | navn, kapasitet, romtype, aktiv | Kapasitet > 0. Hvert rom har én type |
 | **Timerutenett** | ukedager og timer per dag med klokkeslett | Ikke nevnt i oppgaven, men nødvendig for å vite hvor mange tidspunkter uka har |
 | **Kalender** | skoleårets start og slutt, stengte datoer med årsak | Alle ukedager i rutenettet er åpne hvis de ikke er stengt |
 | **Plan** | navn, status, resultat, måltall og kopi av grunnlaget | Uendret selv om ressursene endres senere |
@@ -49,7 +54,14 @@ dekker det».
     "dager": ["man", "tir", "ons", "tor", "fre"],
     "timer": [{ "nr": 1, "fra": "08:30", "til": "09:15" }]
   },
-  "fag": [{ "id": "mat", "navn": "Matematikk" }, { "id": "kro", "navn": "Kroppsøving" }],
+  "romtyper": [
+    { "id": "vanlig", "navn": "Vanlig klasserom" },
+    { "id": "gymsal", "navn": "Gymsal", "apenForVanlige": false }
+  ],
+  "fag": [
+    { "id": "mat", "navn": "Matematikk", "romtype": "vanlig" },
+    { "id": "kro", "navn": "Kroppsøving", "romtype": "gymsal" }
+  ],
   "klasser": [
     { "id": "10a", "navn": "10A", "antallElever": 27, "fag": ["mat", "kro"], "versjon": 3 },
     { "id": "10b", "navn": "10B", "antallElever": 25, "fag": ["mat", "kro"], "versjon": 1 }
@@ -66,11 +78,15 @@ dekker det».
         { "klasser": ["10b"], "laerere": ["l2"] }
       ] },
       { "fag": "kro", "timerPerUke": 2, "grupper": [
-        { "klasser": ["10a", "10b"], "laerere": ["l1", "l2"] }
+        { "klasser": ["10a"], "laerere": ["l1"] },
+        { "klasser": ["10b"], "laerere": ["l2"] }
       ] }
     ]
   }],
-  "rom": [{ "id": "r101", "navn": "101", "kapasitet": 30, "aktiv": true, "versjon": 1 }],
+  "rom": [
+    { "id": "r101", "navn": "101", "kapasitet": 30, "romtype": "vanlig", "aktiv": true, "versjon": 1 },
+    { "id": "s1", "navn": "Sal 1", "kapasitet": 60, "romtype": "gymsal", "aktiv": true, "versjon": 1 }
+  ],
   "kalender": {
     "start": "2027-08-16", "slutt": "2028-06-16",
     "stengt": [{ "fra": "2027-10-04", "til": "2027-10-08", "arsak": "Høstferie" }]
@@ -78,10 +94,13 @@ dekker det».
 }
 ```
 
-Eksempelet gir 4 + 4 mattetimer med 27 og 25 elever, og 2 kroppsøvingstimer med
-52 elever og begge lærerne til stede. «Sammen» og «hver for seg» er valg i
-skjermbildet. Lagret blir de til én eller flere **grupper**, så løseren bare
-trenger å kjenne ett begrep: en gruppe med klasser, lærere og et timeantall.
+Eksempelet gir 4 mattetimer og 2 kroppsøvingstimer for hver av de to klassene.
+Hver **gruppe** er klassene, lærerne og timeantallet som hører sammen i en time.
+Normalt er det én klasse per gruppe. Skal to klasser unntaksvis ha en time sammen,
+står begge i samme gruppe.
+
+Et fag kan deles på romtyper, for eksempel naturfag med 2 timer i vanlig klasserom
+og 1 time i naturfagrom. Trenger et fag ett bestemt rom, får rommet sin egen type.
 
 ### 3.1 Personopplysninger
 
@@ -162,7 +181,7 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 |---|---|
 | `GET /api/ping` | Kjørende versjon (eneste åpne rute) |
 | `GET /api/{skolear}/grunnlag` | Alle ressursene |
-| `POST /api/{skolear}/{type}` | Nytt fag, ny klasse, lærer, undervisning eller nytt rom |
+| `POST /api/{skolear}/{type}` | Nytt fag, ny klasse, lærer, undervisning, romtype eller nytt rom |
 | `PUT` og `DELETE /api/{skolear}/{type}/{id}` | Endre eller slette ett element |
 | `PUT /api/{skolear}/kalender` og `/timerutenett` | Lagre hele kalenderen eller rutenettet |
 | `GET /api/{skolear}/kontroll` | Forhåndskontrollen (6.2) |
@@ -181,7 +200,7 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 - En klasse har høyst én time om gangen.
 - En lærer har høyst én time om gangen, og ingen på tidspunkter læreren ikke kan.
 - Et rom har høyst én time om gangen.
-- Rommet har plass til alle elevene i gruppa.
+- Rommet har plass til alle elevene i gruppa, og er av typen timen krever.
 - Hvert fag får det antallet timer pr. uke som er bestilt.
 
 **Bør holde.** Veies mot hverandre, med justerbare vekter: ingen hull midt i
@@ -195,7 +214,8 @@ Kjøres mens brukeren registrerer, og gir svar som kan handles på:
 - «10A har 32 timer pr. uke, men uka har bare 30.»
 - «Lærer 2 er satt opp med 19 timer, men har høyst 16.»
 - «10A har ingen lærer i matematikk.»
-- «10A og 10B har kroppsøving sammen (52 elever). Største rom har 40 plasser.»
+- «10A har 34 elever. Største gymsal har 30 plasser.»
+- «Fagene krever 36 timer i gymsal, men den ene gymsalen har bare 30.»
 - «Grupper over 30 elever trenger 45 romtimer, men rommene som er store nok har 30.»
 
 Finner kontrollen en feil, er planen umulig. Finner den ingen feil, er det ikke
@@ -207,22 +227,25 @@ den derfor «fant ingen gyldig plan» og viser timene som ikke gikk opp, ikke «
 1. **Tidspunkt.** Simulert avkjøling: start med en tilfeldig plan, flytt timer
    mange ganger, behold forbedringer og godta av og til en forverring for å komme
    ut av blindveier.
-2. **Rom.** For hvert tidspunkt får den største gruppa det minste ledige rommet
-   som er stort nok. Det gir færrest mulig tomme plasser når kapasitet er eneste
-   krav. Med spesialrom (spørsmål 3) må dette byttes til en generell tilordning.
+2. **Rom.** For hvert tidspunkt får timene som krever spesialrom plass først,
+   deretter de vanlige. Innenfor hver del får den største gruppa det minste
+   ledige rommet av riktig type som er stort nok. Sammenlignet med alle mulige
+   fordelinger i 100 000 små, tilfeldige tilfeller (`spike/romfordeling-fasit.js`) ga dette alltid færrest mulig
+   tomme plasser, og fant alltid plass når det fantes. **Det forutsetter at
+   «åpen for vanlige timer» settes per romtype.** Settes det per enkeltrom,
+   svikter metoden i noen tilfeller. Derfor ligger valget på romtypen.
 3. **Kontroll.** En egen modul regner alle reglene på nytt fra resultatet. Den
    deler ikke kode med løseren, og en plan som ikke består, lagres ikke som gyldig.
 
 Løseren er ren JavaScript uten avhengigheter og tar tilfeldighetsfrøet som
 parameter. Alternativet var Google OR-Tools, som kan bevise at en plan er umulig,
-men det krever en egen Function App i Python. Det er reserven hvis ekte data
-eller spesialrom gjør oppgaven for vanskelig for denne metoden.
+men det krever en egen Function App i Python. Det er reserven hvis ekte data gjør oppgaven for vanskelig for denne metoden.
 
 ### 6.4 Måltall for rom
 
 | Måltall | Utregning |
 |---|---|
-| Rom i bruk | Antall ulike rom planen trenger, vist mot nedre grense: timer i alt delt på tidspunkter, rundet opp |
+| Rom i bruk | Antall ulike rom planen trenger, vist mot nedre grense: for hver romtype, timer delt på tidspunkter, rundet opp. Er en type åpen for vanlige timer, regnes den sammen med dem |
 | Romsbruk | Bookede romtimer / (rom i bruk × tidspunkter) |
 | Setefylling | Elever / plasser i de bookede rommene |
 
@@ -233,31 +256,29 @@ komme ned på nedre grense betyr at antallet rom beviselig ikke kan bli lavere.
 ### 6.5 Forprøve
 
 Kjørt med `spike/loser-spike.js` på syntetiske skoler: 30 tidspunkter i uka, 28
-timer per klasse, to fag med klassene parvis sammen. Hver lærer har inntil 20
-timer, og hver fjerde er deltid med inntil 16 timer og én fast fridag. Fire ulike
-frø per størrelse, med lett vekt på hull i lærernes dager.
+timer per klasse, alle klasser hver for seg. Seks av timene krever gymsal,
+kunstrom, musikkrom eller naturfagrom. Hver lærer har inntil 20 timer, og hver
+fjerde er deltid med inntil 16 timer og én fast fridag. Fire ulike frø per
+størrelse, med lett vekt på hull i lærernes dager.
 
 | Skole | Lærere | Kjøretid | Første gyldige plan | Rom i bruk (nedre grense) | Setefylling | Hull per lærer pr. uke |
 |---|---|---|---|---|---|---|
-| 9 klasser, 12 rom | 13 | 5 s | 0,5–0,7 s | 9 (8) | 70–78 % | 1,4–1,6 |
-| 18 klasser, 21 rom | 26 | 5 s | 0,8–1,0 s | 17 (16) | 78–81 % | 1,5–2,0 |
-| 40 klasser, 42 rom | 58 | 20 s | 5,9–8,2 s | 38–39 (36) | 81–83 % | 1,7 |
+| 9 klasser, 13 rom | 14 | 5 s | 0,5–0,6 s | 11 (11) | 76–84 % | 0,6–0,9 |
+| 18 klasser, 23 rom | 27 | 5 s | 0,8–1,1 s | 20 (20) | 79–83 % | 1,2–1,5 |
+| 40 klasser, 45 rom | 61 | 20 s | 4,8–6,1 s | 41 (40) | 80–83 % | 1,7–2,0 |
 
-Alle tolv planene var uten regelbrudd og uten hull i klassenes dager.
+Alle tolv planene var uten regelbrudd og uten hull i klassenes dager. Det gjelder
+også den største skolen, der de tre gymsalene er i bruk 80 av 90 mulige timer.
 
-- **Lærerne koster lite tid, men litt rom.** Uten lærere kom løseren helt ned på
-  nedre grense (8, 16 og 36 rom). Nedre grense tar ikke hensyn til lærere, så det
-  er ikke kjent om de siste rommene lar seg spare.
-- **Hull for lærerne må telle med.** Uten vekt på dem ble det 5,0–5,8 per lærer i
-  uka. Med lett vekt falt det til tallene over, og antall rom økte i to av tolv
-  planer, med ett rom.
+- **Hull for lærerne må telle med.** I en tidligere kjøring, før romtypene kom
+  inn, falt antall hull til omtrent en tredel da de fikk lett vekt.
 - **Noe dobbelt er uunngåelig.** En lærer med fast fridag og et fag på fem timer
   må ha faget to ganger én dag. Forhåndskontrollen bør si fra om dette.
 
 Metoden holder altså, og den største skolen viser hvorfor løseren ikke bør kjøre
 inne i et API-kall. **Forbehold:** Tallene er fra en utviklingsmaskin, ikke Azure,
-og ekte data er vanskeligere enn syntetiske. Timer med to lærere og spesialrom er
-ikke prøvd.
+og ekte data er vanskeligere enn syntetiske. Timer med to lærere og romtyper som
+er åpne for vanlige timer, er ikke prøvd i en hel plan.
 
 ## 7. Fra ukeplan til kalender
 
@@ -274,7 +295,8 @@ Senere kan korte uker få egne planer: uker med samme åpne dager er samme
 
 ```text
 ┌ Timeplan 2027–2028 ▾ ─────────────── Ressurser │ Kalender │ Planer ┐
-│ [Fag] [Klasser] [Lærere] [Undervisning] [Rom] [Timerutenett]       │
+│ [Fag] [Klasser] [Lærere] [Undervisning] [Rom og romtyper]          │
+│ [Timerutenett]                                                     │
 │                                                                    │
 │ Klasse   Elever   Fag                        Timer/uke   + Ny      │
 │ 10A        27     Matematikk, Norsk, …        28 av 30    ✎ 🗑      │

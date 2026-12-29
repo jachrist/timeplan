@@ -23,22 +23,20 @@ function lagRng(s) {
 }
 
 // ---------- syntetisk skole ----------
-// Fagene summerer til 28 timer av 30 mulige. De to siste fagene har klassene
-// parvis sammen, og trenger derfor rom som er store nok til begge.
-const FAG = [['Norsk', 5], ['Matematikk', 4], ['Engelsk', 3], ['Naturfag', 3], ['Samfunnsfag', 3],
-    ['KRLE', 2], ['Språk', 3], ['Kunst', 2], ['Kroppsøving', 2, true], ['Musikk', 1, true]];
+// Fagene summerer til 28 timer av 30 mulige. Hver klasse har undervisning for
+// seg. Fire av fagene krever en bestemt romtype.
+const FAG = [['Norsk', 5], ['Matematikk', 4], ['Engelsk', 3], ['Naturfag', 2], ['Naturfagøvelse', 1, 'lab'],
+    ['Samfunnsfag', 3], ['KRLE', 2], ['Språk', 3], ['Kunst', 2, 'kunst'], ['Kroppsøving', 2, 'gymsal'], ['Musikk', 1, 'musikk']];
+const VANLIG = 'vanlig';
 
-function lagSkole({ klasser, smaaRom, storeRom, dager = 5, okter = 6 }, rng, medLaerere) {
+function lagSkole({ klasser, vanlige, spesial, dager = 5, okter = 6 }, rng, medLaerere) {
     const elever = Array.from({ length: klasser }, () => 18 + Math.floor(rng() * 13)); // 18–30
     const timer = []; // én post per undervisningstime
-    const legg = (kl, fag, n) => {
+    const legg = (kl, fag, n, type = VANLIG) => {
         const antall = kl.reduce((s, k) => s + elever[k], 0);
-        for (let i = 0; i < n; i++) timer.push({ kl, fag, antall, l: null });
+        for (let i = 0; i < n; i++) timer.push({ kl, fag, antall, type, l: null });
     };
-    FAG.forEach(([, n, felles], f) => {
-        if (felles) for (let k = 0; k < klasser; k += 2) legg(k + 1 < klasser ? [k, k + 1] : [k], f, n);
-        else for (let k = 0; k < klasser; k++) legg([k], f, n);
-    });
+    FAG.forEach(([, n, type], f) => { for (let k = 0; k < klasser; k++) legg([k], f, n, type); });
     // Én lærer per gruppe og fag, bestemt på forhånd. Heltid har inntil 20 timer.
     // Hver fjerde lærer er deltid: inntil 16 timer og én fast fridag.
     const laerere = [];
@@ -60,24 +58,34 @@ function lagSkole({ klasser, smaaRom, storeRom, dager = 5, okter = 6 }, rng, med
         }
     }
     const rom = [];
-    for (let i = 0; i < smaaRom; i++) rom.push([24, 28, 30, 32][i % 4]);
-    for (let i = 0; i < storeRom; i++) rom.push(60);
-    return { klasser, timer, laerere, rom: rom.sort((a, b) => a - b), dager, okter };
+    for (let i = 0; i < vanlige; i++) rom.push({ kap: [24, 28, 30, 32][i % 4], type: VANLIG });
+    for (const [type, n] of Object.entries(spesial)) for (let i = 0; i < n; i++) rom.push({ kap: 32, type });
+    return { klasser, timer, laerere, rom: rom.sort((a, b) => a.kap - b.kap), dager, okter };
 }
 
-// ---------- rom: største gruppe først, minste ledige rom som er stort nok ----------
-// Optimalt per tidspunkt når kapasitet er eneste krav: rommene som passer en
-// stor gruppe er alltid en delmengde av dem som passer en mindre.
+// ---------- rom: spesialtimer først, så største gruppe, minste ledige rom ----------
+// Hvert rom har én type, og hver time krever én type. En romtype kan være
+// åpen for vanlige timer også (`apen`). Dette er optimalt per tidspunkt når `rom`
+// er sortert på kapasitet og `apen` er likt for alle rom av samme type. Er det
+// ulikt innen en type, er det IKKE optimalt.
 function fordelRom(grupper, rom) {
     const ledig = rom.slice();
     const ut = [];
-    for (const g of grupper.slice().sort((a, b) => b.antall - a.antall)) {
-        const i = ledig.findIndex(c => c >= g.antall);
+    const rang = g => (g.type === VANLIG ? 1 : 0);
+    for (const g of grupper.slice().sort((a, b) => rang(a) - rang(b) || b.antall - a.antall)) {
+        const i = ledig.findIndex(r => r.kap >= g.antall && (r.type === g.type || (g.type === VANLIG && r.apen)));
         if (i < 0) { ut.push(null); continue; }
-        ut.push({ g, kap: ledig[i] });
+        ut.push({ g, kap: ledig[i].kap, type: ledig[i].type });
         ledig.splice(i, 1);
     }
     return ut;
+}
+
+/** Laveste antall rom som kan holde, regnet per romtype. */
+function nedreGrense(skole) {
+    const S = skole.dager * skole.okter, n = {};
+    for (const x of skole.timer) n[x.type] = (n[x.type] || 0) + 1;
+    return Object.values(n).reduce((s, a) => s + Math.ceil(a / S), 0);
 }
 
 // ---------- løser: simulert avkjøling over tidspunkter ----------
@@ -87,7 +95,7 @@ const HARD = 60, DOBBELT = 3, HULL = 6, TOPP = 4;
 function los(skole, sekunder, rng) {
     const { klasser, timer, laerere, rom, dager, okter } = skole;
     const S = dager * okter;
-    const maal = Math.ceil(timer.length / S); // nedre grense for samtidige rom
+    const maal = Math.ceil(timer.filter(x => x.type === VANLIG).length / S); // samtidige vanlige rom
     const tid = new Int32Array(timer.length);
     const kt = Array.from({ length: klasser }, () => new Int32Array(S));                    // klasse × tid
     const kfd = Array.from({ length: klasser }, () => new Int32Array(FAG.length * dager));  // klasse × fag × dag
@@ -123,7 +131,7 @@ function los(skole, sekunder, rng) {
     };
     const tidKost = t => {
         const mangler = fordelRom(iTid[t], rom).filter(x => !x).length;
-        return HARD * mangler + TOPP * Math.max(0, iTid[t].length - maal);
+        return HARD * mangler + TOPP * Math.max(0, iTid[t].filter(x => x.type === VANLIG).length - maal);
     };
     const flytt = (i, til) => {
         const x = timer[i], fra = tid[i];
@@ -229,7 +237,7 @@ function kontroller(skole, tid) {
     }
     let elever = 0, plasser = 0, brukt = 0;
     for (const g of perTid) for (const p of fordelRom(g, rom)) {
-        if (!p) { utenRom++; continue; }
+        if (!p || p.type !== p.g.type || p.kap < p.g.antall) { utenRom++; continue; }
         elever += p.g.antall; plasser += p.kap; brukt++;
     }
     return { brudd: kollisjoner + utenRom + laererbrudd, laererhull, hull, dobbelt, rom: rom.length,
@@ -239,9 +247,9 @@ function kontroller(skole, tid) {
 // ---------- kjøring ----------
 const sek = Number(process.argv[2] || 10), fro = (process.argv[3] || '1').split(',').map(Number), bare = process.argv[4] || '', medLaerere = process.argv[5] !== 'uten';
 const SKOLER = {
-    'Liten (9 klasser, 12 rom)': { klasser: 9, smaaRom: 10, storeRom: 2 },
-    'Middels (18 klasser, 21 rom)': { klasser: 18, smaaRom: 19, storeRom: 2 },
-    'Stor (40 klasser, 42 rom)': { klasser: 40, smaaRom: 38, storeRom: 4 }
+    'Liten (9 klasser, 13 rom)': { klasser: 9, vanlige: 9, spesial: { gymsal: 1, kunst: 1, musikk: 1, lab: 1 } },
+    'Middels (18 klasser, 23 rom)': { klasser: 18, vanlige: 17, spesial: { gymsal: 2, kunst: 2, musikk: 1, lab: 1 } },
+    'Stor (40 klasser, 45 rom)': { klasser: 40, vanlige: 35, spesial: { gymsal: 3, kunst: 3, musikk: 2, lab: 2 } }
 };
 const pst = x => (100 * x).toFixed(0) + ' %';
 for (const [navn, def] of Object.entries(SKOLER)) {
@@ -250,7 +258,7 @@ for (const [navn, def] of Object.entries(SKOLER)) {
         const rng = lagRng(f), skole = lagSkole(def, rng, medLaerere);
         const r = los(skole, sek, rng), k = kontroller(skole, r.tid);
         console.log(`${navn} frø ${f}: ${skole.timer.length} timer, ${skole.laerere.length} lærere | brudd ${k.brudd} | hull ${k.hull} | samme fag samme dag ${k.dobbelt} | lærerhull ${k.laererhull}`
-            + ` | rom ${k.rom} (nedre grense ${Math.ceil(skole.timer.length / 30)}, har ${skole.rom.length})`
+            + ` | rom ${k.rom} (nedre grense ${nedreGrense(skole)}, har ${skole.rom.length})`
             + ` | romsbruk ${pst(k.romsbruk)} | setefylling ${pst(k.setefylling)}`
             + ` | første gyldige ${r.forsteGyldigMs} ms | ferdig ${r.ms} ms | ${Math.round(r.trekk / 1000)}k trekk`);
     }
