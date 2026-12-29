@@ -148,11 +148,10 @@ flowchart LR
    [30. april 2027](https://learn.microsoft.com/en-us/azure/azure-functions/supported-languages),
    og er siste versjon på Linux Consumption.
 
-> **Må prøves i fase 0:** Microsofts side om
+> **Avklart:** Microsofts side om
 > [lenkede Function Apps](https://learn.microsoft.com/en-us/azure/static-web-apps/functions-bring-your-own)
-> sier at alle plantyper kan brukes, men tabellen samme sted nevner ikke Flex
-> Consumption. Virker det ikke, er reserven Linux Consumption med Node 22, som
-> avvikles 30. september 2028.
+> nevner ikke Flex Consumption i tabellen sin, men det virker: API-et, køen og
+> løseren har kjørt slik i `dev`.
 
 Lenket Function App krever Static Web Apps **Standard**, som har fast månedspris
 per app. Lenkede API-er virker heller ikke i de automatiske testmiljøene for pull

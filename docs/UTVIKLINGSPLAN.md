@@ -86,8 +86,15 @@ den oppdiktede skolen under «Fyll med». Lag fem planer med «Vanlig» regnetid
 Hver kjøring får sitt eget frø. Siden Planer viser rom i bruk, nedre grense og
 hvor lang tid det tok før planen var gyldig.
 
+**Målt i Azure** (`dev`, 29. desember 2026), fem kjøringer med «Vanlig» regnetid:
+
+| Skole | Gyldig plan etter | Rom i bruk (nedre grense) | Krav |
+|---|---|---|---|
+| Stor | 8,2–9,5 s | 40 (39) i alle fem | Oppfylt |
+| Middels og liten | Ikke målt ennå | | |
+
 **Målt lokalt** med `node scripts/maal-loser.js`, fem frø og «Kort» regnetid. Dette er
-en utviklingsmaskin, så fasen er ikke ferdig før målingen i Azure er gjort:
+en utviklingsmaskin:
 
 | Skole | Regnetid | Gyldig plan etter | Rom i bruk (nedre grense) |
 |---|---|---|---|
@@ -113,7 +120,7 @@ tidspunkt de kan, ble også løst: 15 til 30 klasser på under 7 sekunder.
 | Risiko | Tiltak |
 |---|---|
 | Mange lærere med få ledige tidspunkter gjør planen umulig | Forhåndskontrollen regner per lærer, og løseren viser hvilke timer som ikke gikk opp |
-| Flex Consumption virker ikke lenket | Prøves i fase 0, reserve beskrevet i skissen |
+| Flex Consumption virker ikke lenket | Avklart: virker i `dev` |
 | Ekte data er vanskeligere enn testdata | Få inn data fra en ekte skole til fase 3, ikke fase 7, med lærernavnene byttet ut |
 | Løseren er for treg i Azure | Kjører fra kø og kan få mer tid. Neste steg er OR-Tools i egen Function App |
 | Brukerne stoler ikke på planen | Vis måltall og begrunnelser, og la dem flytte og låse timer |
