@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Status – Timeplan</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header></header>
+  <main>
+    <section aria-labelledby="status-tittel">
+      <h2 id="status-tittel">Status</h2>
+      <dl>
+        <dt>Miljø</dt><dd id="miljo">Henter …</dd>
+        <dt>Nettside</dt><dd id="versjon-frontend"></dd>
+        <dt>API</dt><dd id="versjon-api">Henter …</dd>
+        <dt>Dine roller</dt><dd id="roller">Henter …</dd>
+      </dl>
+    </section>
+    <section id="diagnose" aria-labelledby="diagnose-tittel" hidden>
+      <h2 id="diagnose-tittel">Lager og kø</h2>
+      <p>Skriver en prøvefil, sender en melding gjennom køen og leser svaret.</p>
+      <button id="prov" type="button">Prøv lager og kø</button>
+      <p id="resultat" role="status"></p>
+    </section>
+  </main>
+  <script type="module" src="/js/status.js"></script>
+</body>
+</html>

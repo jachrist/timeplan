@@ -7,6 +7,7 @@
  */
 const { app } = require('@azure/functions');
 const { LESER, PLANLEGGER, innlogget } = require('./auth');
+const { Avvist } = require('./avvist');
 
 const TILGANG = Object.freeze({
     ALLE: 'alle',             // også uten innlogging
@@ -31,6 +32,7 @@ function medTilgang(tilgang, handler) {
         try {
             return await handler(request, context, bruker);
         } catch (e) {
+            if (e instanceof Avvist) return { status: e.status, jsonBody: { feil: e.message, kode: e.kode, ...e.ekstra } };
             // Detaljene hører hjemme i loggen, ikke i svaret.
             context.error(e);
             return feil(500, `Noe gikk galt. Referanse: ${context.invocationId}`);

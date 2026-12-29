@@ -96,8 +96,9 @@ dekker det».
 
 Eksempelet gir 4 mattetimer og 2 kroppsøvingstimer for hver av de to klassene.
 Hver **gruppe** er klassene, lærerne og timeantallet som hører sammen i en time.
-Normalt er det én klasse per gruppe. Skal to klasser unntaksvis ha en time sammen,
-står begge i samme gruppe.
+Normalt er det én klasse per gruppe. Skal klassene i en undervisning unntaksvis
+ha et fag sammen, står alle i samme gruppe. Skal bare noen av dem være sammen,
+registreres det som en egen undervisning.
 
 Et fag kan deles på romtyper, for eksempel naturfag med 2 timer i vanlig klasserom
 og 1 time i naturfagrom. Trenger et fag ett bestemt rom, får rommet sin egen type.
@@ -129,7 +130,7 @@ flowchart LR
 | Frontend | HTML, CSS og JavaScript med ES-moduler i `frontend/`, uten byggsteg |
 | API | Azure Functions v4, JavaScript, i `api/` |
 | Innlogging | Entra ID i Static Web Apps. API-et leser `x-ms-client-principal` |
-| Roller | `leser` ser planer, `planlegger` endrer og publiserer. Sjekkes i ruteregler og i API-et |
+| Roller | `leser` ser planer, men ikke ressursene, fordi de viser når hver lærer ikke kan. `planlegger` ser og endrer alt. Sjekkes i ruteregler og i API-et |
 | Lagring | Blob Storage med managed identity. Azurite lokalt |
 | Deploy | GitHub Actions, manuelt til `dev` og `prod`, med godkjenning for `prod` |
 
@@ -180,16 +181,17 @@ Blob-versjonering og myk sletting slås på, så feil kan rettes tilbake.
 | Metode og rute | Gjør |
 |---|---|
 | `GET /api/ping` | Kjørende versjon (eneste åpne rute) |
-| `GET /api/{skolear}/grunnlag` | Alle ressursene |
-| `POST /api/{skolear}/{type}` | Nytt fag, ny klasse, lærer, undervisning, romtype eller nytt rom |
-| `PUT` og `DELETE /api/{skolear}/{type}/{id}` | Endre eller slette ett element |
-| `PUT /api/{skolear}/kalender` og `/timerutenett` | Lagre hele kalenderen eller rutenettet |
-| `GET /api/{skolear}/kontroll` | Forhåndskontrollen (6.2) |
-| `POST /api/{skolear}/kjoringer` | Start planlegging, svarer 202 med id |
-| `GET` og `DELETE /api/{skolear}/kjoringer/{id}` | Framdrift, eller avbryt |
-| `GET /api/{skolear}/planer` og `/planer/{id}` | Planer |
-| `PUT /api/{skolear}/planer/{id}/timer/{timeId}` | Flytt eller lås én time |
-| `POST /api/{skolear}/planer/{id}/publiser` | Gjør planen gjeldende |
+| `GET` og `POST /api/skolear` | Skoleårene som finnes, eller et nytt |
+| `GET /api/skolear/{skolear}/grunnlag` | Alle ressursene |
+| `POST /api/skolear/{skolear}/{type}` | Nytt fag, ny klasse, lærer, undervisning, romtype eller nytt rom |
+| `PUT` og `DELETE /api/skolear/{skolear}/{type}/{id}` | Endre eller slette ett element |
+| `PUT /api/skolear/{skolear}/kalender` og `/timerutenett` | Lagre hele kalenderen eller rutenettet |
+| `GET /api/skolear/{skolear}/kontroll` | Forhåndskontrollen (6.2) |
+| `POST /api/skolear/{skolear}/kjoringer` | Start planlegging, svarer 202 med id |
+| `GET` og `DELETE /api/skolear/{skolear}/kjoringer/{id}` | Framdrift, eller avbryt |
+| `GET /api/skolear/{skolear}/planer` og `/planer/{id}` | Planer |
+| `PUT /api/skolear/{skolear}/planer/{id}/timer/{timeId}` | Flytt eller lås én time |
+| `POST /api/skolear/{skolear}/planer/{id}/publiser` | Gjør planen gjeldende |
 
 ## 6. Løseren
 
@@ -291,7 +293,8 @@ Senere kan korte uker få egne planer: uker med samme åpne dager er samme
 
 ## 8. Skjermbilder
 
-**Ressurser.** Én fane per ressurs, med tabell og redigering i raden:
+**Ressurser.** Én fane per ressurs, med tabell. Redigering skjer i en dialog,
+fordi undervisning og lærere har for mange felt til en tabellrad:
 
 ```text
 ┌ Timeplan 2027–2028 ▾ ─────────────── Ressurser │ Kalender │ Planer ┐

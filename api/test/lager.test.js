@@ -1,13 +1,7 @@
-/** Kjører mot en ekte Azurite, startet her, på egne porter. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const net = require('node:net');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { lagringsvalg } = require('../src/lib/lager');
-const { foresporsel, kontekst } = require('./hjelp');
+const { foresporsel, kontekst, startAzurite } = require('./hjelp');
 
 test('drift bruker alltid managed identity, også når en tilkoblingsstreng er satt', () => {
     const v = lagringsvalg({ MILJO: 'prod', STORAGE_ACCOUNT_NAME: 'sttest', AZURE_CLIENT_ID: 'id', STORAGE_CONNECTION_STRING: 'hemmelig' });
@@ -21,43 +15,8 @@ test('ufullstendig oppsett stopper med navnet på det som mangler', () => {
     assert.throws(() => lagringsvalg({ STORAGE_CONNECTION_STRING: 'x' }), /MILJO/);
 });
 
-const ledigPort = () => new Promise((ok, nei) => {
-    const s = net.createServer().once('error', nei).listen(0, '127.0.0.1', () => {
-        const { port } = s.address();
-        s.close(() => ok(port));
-    });
-});
-
-async function venterPaa(port) {
-    for (let i = 0; i < 100; i++) {
-        const oppe = await new Promise(ok => {
-            const s = net.connect(port, '127.0.0.1', () => { s.destroy(); ok(true); }).once('error', () => ok(false));
-        });
-        if (oppe) return;
-        await new Promise(r => setTimeout(r, 100));
-    }
-    throw new Error('Azurite startet ikke');
-}
-
 test('diagnosen går hele veien: start, kø, status, rydding', async t => {
-    const mappe = fs.mkdtempSync(path.join(os.tmpdir(), 'azurite-'));
-    const port = await ledigPort();
-    const azurite = spawn(process.execPath, [require.resolve('azurite/dist/src/blob/main.js'), '--silent', '--disableTelemetry', '--skipApiVersionCheck',
-        '--location', mappe, '--blobPort', String(port)], { stdio: 'inherit' });
-    t.after(async () => {
-        const slutt = new Promise(r => azurite.once('exit', r));
-        azurite.kill();
-        await slutt;
-        fs.rmSync(mappe, { recursive: true, force: true });
-    });
-    await venterPaa(port);
-
-    // Azurites faste, offentlig dokumenterte testkonto.
-    process.env.MILJO = 'lokal';
-    process.env.STORAGE_CONNECTION_STRING = 'DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;'
-        + 'AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;'
-        + `BlobEndpoint=http://127.0.0.1:${port}/devstoreaccount1;`;
-
+    t.after(await startAzurite());
     require('../src/index');
     const { registrerte } = require('../src/lib/rute');
     const { behandle } = require('../src/functions/diagnose');

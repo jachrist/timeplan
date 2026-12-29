@@ -56,9 +56,47 @@ async function skrivJson(navn, data) {
     });
 }
 
+/** Leser en JSON-blob med merket (ETag) som trengs for å skrive den trygt tilbake. */
+async function lesMedMerke(navn) {
+    try {
+        const svar = await container().getBlobClient(navn).download();
+        const biter = [];
+        for await (const b of svar.readableStreamBody) biter.push(b);
+        return { data: JSON.parse(Buffer.concat(biter).toString('utf8')), merke: svar.etag };
+    } catch (e) {
+        if (e.statusCode === 404) return null;
+        throw e;
+    }
+}
+
+/**
+ * Skriver bare hvis blobben er uendret siden den ble lest. `merke` null betyr
+ * «skal ikke finnes fra før». Gir false når noen andre kom først.
+ */
+async function skrivHvisUendret(navn, data, merke) {
+    const tekst = JSON.stringify(data);
+    try {
+        await container().getBlockBlobClient(navn).upload(tekst, Buffer.byteLength(tekst), {
+            blobHTTPHeaders: { blobContentType: 'application/json; charset=utf-8' },
+            conditions: merke ? { ifMatch: merke } : { ifNoneMatch: '*' }
+        });
+        return true;
+    } catch (e) {
+        if (e.statusCode === 412 || (!merke && e.statusCode === 409)) return false;
+        throw e;
+    }
+}
+
+/** Navnene på «mappene» øverst i containeren. */
+async function mapper() {
+    const ut = [];
+    for await (const x of container().listBlobsByHierarchy('/')) if (x.kind === 'prefix') ut.push(x.name.slice(0, -1));
+    return ut;
+}
+
 const slett = navn => container().getBlobClient(navn).deleteIfExists();
 
 /** I drift er containeren laget av infra/main.bicep. Lokalt lages den ved behov. */
 const klargjor = () => (erDrift() ? Promise.resolve() : container().createIfNotExists());
 
-module.exports = { lagringsvalg, lesJson, skrivJson, slett, klargjor };
+module.exports = { lagringsvalg, lesJson, skrivJson, lesMedMerke, skrivHvisUendret, mapper, slett, klargjor };

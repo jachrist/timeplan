@@ -3,3 +3,4 @@ require('./functions/ping');
 require('./functions/roller-swa');
 require('./functions/meg');
 require('./functions/diagnose');
+require('./functions/grunnlag');

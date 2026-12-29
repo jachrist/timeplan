@@ -3,8 +3,8 @@
 Løsning for å registrere klasser, lærere, undervisning, rom og skolekalender, og lage
 gjennomførbare timeplaner som utnytter rommene godt.
 
-**Status:** grunnmuren (fase 0) er skrevet og prøvd lokalt,
-men ikke i Azure ennå.
+**Status:** grunnmuren (fase 0) og registrering av ressurser (fase 1) er skrevet og
+prøvd lokalt, men ikke i Azure ennå.
 
 - [Løsningsskisse](docs/LOSNINGSSKISSE.md): datamodell, arkitektur, løser og skjermbilder
 - [Utviklings- og testplan](docs/UTVIKLINGSPLAN.md): faser, akseptansekrav og tester

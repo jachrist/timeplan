@@ -32,6 +32,8 @@ uten innlogging. Emulatoren sender også en innlogget bruker uten rolle til
 innlogging, der Azure skal vise «Du har ikke tilgang». Det må derfor prøves i Azure.
 
 Testene kjøres med `npm test --prefix api`. De starter sin egen Azurite.
+Nettlesertestene krever `npm install --prefix e2e` og `npx playwright install chromium`
+første gang, og kjøres med `npm test --prefix e2e`.
 
 ## Sette opp et miljø i Azure
 

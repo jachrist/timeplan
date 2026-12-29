@@ -1,7 +1,8 @@
 import { kall } from './api.js';
 import { BYGG } from './bygg.js';
+import { el } from './dom.js';
+import { visTopp } from './topp.js';
 
-const el = id => document.getElementById(id);
 const kort = commit => commit.slice(0, 7);
 const vent = ms => new Promise(r => setTimeout(r, ms));
 
@@ -19,10 +20,9 @@ async function visStatus() {
 
 async function visBruker() {
     try {
-        const meg = await kall('meg');
-        el('bruker').textContent = meg.navn;
+        const meg = await visTopp('status');
         el('roller').textContent = meg.roller.join(', ') || 'Ingen';
-        el('diagnose').hidden = !meg.roller.includes('planlegger');
+        el('diagnose').hidden = !meg.planlegger;
     } catch (e) {
         el('roller').textContent = e.message;
     }
@@ -33,7 +33,7 @@ async function prov() {
     el('prov').disabled = true;
     ut.textContent = 'Prøver …';
     try {
-        const { id } = await kall('diagnose', { method: 'POST' });
+        const { id } = await kall('diagnose', { metode: 'POST' });
         while (Date.now() - start < 90_000) {
             const { status } = await kall(`diagnose/${id}`);
             if (status === 'ferdig') {
