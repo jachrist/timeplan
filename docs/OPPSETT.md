@@ -147,9 +147,9 @@ at riktig versjon svarer, og at alt annet er stengt uten innlogging.
 |---|---|
 | Riktig commit gjennom Static Web App-en | Siste steg i Deploy er grønt |
 | Direkte kall til Function App-en avvises | Samme steg |
-| Innlogging og roller virker | Forsiden viser navnet ditt og rollen `planlegger` |
+| Innlogging og roller virker | Siden Status viser navnet ditt og rollen `planlegger` |
 | Uten rolle er alt stengt | En bruker uten rolle får siden «Du har ikke tilgang» |
-| Managed identity og kø virker | **Prøv lager og kø** på forsiden svarer «Lager og kø virker» |
+| Managed identity og kø virker | **Prøv lager og kø** på siden Status svarer «Lager og kø virker» |
 | Flex Consumption kan lenkes | Trinn 2 gikk gjennom, og punktene over er grønne |
 
 ## Når noe er galt
