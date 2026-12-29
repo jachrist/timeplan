@@ -1,6 +1,6 @@
 # Timeplan
 
-Løsning for å registrere klasser, undervisning, rom og skolekalender, og lage
+Løsning for å registrere klasser, lærere, undervisning, rom og skolekalender, og lage
 gjennomførbare timeplaner som utnytter rommene godt.
 
 **Status:** skisse og plan. Ingen applikasjonskode ennå.

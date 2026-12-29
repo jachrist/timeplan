@@ -8,10 +8,10 @@ prøves, og er ferdig når akseptansekravene er oppfylt i `dev`.
 | Fase | Leverer | Ferdig når |
 |---|---|---|
 | **0. Grunnmur** | Repostruktur, CI, ressurser i Azure, deploy, innlogging, `/api/ping` | `/api/ping` viser riktig commit gjennom Static Web App-en. Et direkte kall til Function App-en avvises. API-et leser og skriver en blob med managed identity. En kømelding blir behandlet. **Flex Consumption som lenket backend er bekreftet, eller reserven valgt** |
-| **1. Ressurser** | Registrere og redigere fag, klasser, undervisning, rom og timerutenett | Alt kan opprettes, endres og slettes. Ugyldige verdier avvises med forklaring. To samtidige brukere mister ikke hverandres endringer |
+| **1. Ressurser** | Registrere og redigere fag, klasser, lærere, undervisning, rom og timerutenett | Alt kan opprettes, endres og slettes. Ugyldige verdier avvises med forklaring. To samtidige brukere mister ikke hverandres endringer |
 | **2. Kalender og kontroll** | Årskalender, forhåndskontroll, import fra regneark (CSV) | Skoledager stemmer med en håndtelt kalender. Hver regel i forhåndskontrollen har et eksempel som utløser den |
 | **3. Løser** | Løser, uavhengig kontrollmodul, kjøring via kø, framdrift og avbryt | Kravene i 3.3 er oppfylt, **målt i Azure** |
-| **4. Planvisning** | Visning per klasse, rom og skole, måltall, sammenligning av planer, publisering | En leser finner klassens plan. En plan med regelbrudd kan ikke publiseres |
+| **4. Planvisning** | Visning per klasse, lærer, rom og skole, måltall, sammenligning av planer, publisering | En leser finner planen til en klasse og en lærer. En plan med regelbrudd kan ikke publiseres |
 | **5. Manuell justering** | Flytte og låse timer, kjøre på nytt rundt låste timer | Flytting som bryter en regel avvises med grunn. Låste timer står urørt |
 | **6. Utrulling på år** | Plan per dato, årsregnskap, utskrift og eksport (CSV, iCal) | Ingen timer på stengte dager. Årsregnskapet stemmer med en håndregnet uke |
 | **7. Produksjon** | `prod`, gjenoppretting, brukerveiledning, prøve med ekte data | En slettet blob er gjenopprettet i en øvelse. En ekte skole har fått en plan den kan bruke |
@@ -19,9 +19,8 @@ prøves, og er ferdig når akseptansekravene er oppfylt i `dev`.
 Fase 0 kommer først fordi den avklarer plattformrisikoen. Fase 3 trenger bare
 datamodellen fra fase 1, og kan derfor utvikles parallelt med fase 2.
 
-**Første brukbare versjon er fase 0–4.** Senere, etter behov: lærere,
-spesialrom, egne planer for korte uker. Skal lærere være med fra start, tas det
-inn i fase 1 og 3, ikke etterpå.
+**Første brukbare versjon er fase 0–4**, med lærere. Senere, etter behov:
+spesialrom og egne planer for korte uker.
 
 ## 2. Repostruktur
 
@@ -55,7 +54,7 @@ en plan ut, og kan derfor testes og måles uten Azure.
 Resultatet er tilfeldig styrt, så testene sjekker egenskaper, ikke en bestemt plan:
 
 - **Kontrollmodulen testes først**, med håndlagde planer som bryter nøyaktig én
-  regel hver. Alle de andre løsertestene hviler på den.
+  regel hver, også dobbeltbooket lærer og time på lærerens fridag. Alle de andre løsertestene hviler på den.
 - **Egenskaper:** Mange tilfeldige små skoler løses, og hver plan må bestå
   kontrollmodulen og ha riktig antall timer.
 - **Fasit:** For svært små skoler prøves alle mulige planer. Finnes det en
@@ -68,13 +67,13 @@ Resultatet er tilfeldig styrt, så testene sjekker egenskaper, ikke en bestemt p
 
 ### 3.3 Akseptansekrav for løseren
 
-Målt i Azure på testskolene, fem frø hver. Alle fem må bestå:
+Målt i Azure på testskolene med lærere, fem frø hver. Alle fem må bestå:
 
 | Skole | Gyldig plan innen | Rom i bruk etter full kjøring |
 |---|---|---|
-| Liten (9 klasser) | 10 s | Nedre grense |
+| Liten (9 klasser) | 10 s | Høyst 1 over nedre grense |
 | Middels (18 klasser) | 30 s | Høyst 1 over nedre grense |
-| Stor (40 klasser) | 2 min | Høyst 2 over nedre grense |
+| Stor (40 klasser) | 2 min | Høyst 3 over nedre grense |
 
 Kravene er romslige sammenlignet med forprøven, fordi Azure er tregere enn
 utviklingsmaskinen. De justeres etter første måling.
@@ -84,6 +83,7 @@ utviklingsmaskinen. De justeres etter første måling.
 - Uten innlogging: 401 på alt unntatt `/api/ping`. `leser` får 403 på alle
   ruter som endrer noe. En test går gjennom alle registrerte ruter, så en ny rute
   uten rollesjekk stopper bygget.
+- Lærernavn er aldri med i logger eller feilmeldinger til uinnloggede.
 - Stopper en kjøring midt i, blir den merket som feilet med årsak, og nettsiden
   slutter å vente. Samme kømelding levert to ganger gir ikke to planer.
 - Hver ny regel prøves ved å ødelegge den med vilje og se at testen blir rød.
@@ -92,15 +92,15 @@ utviklingsmaskinen. De justeres etter første måling.
 
 | Risiko | Tiltak |
 |---|---|
-| Lærere viser seg nødvendige sent | Avklares før fase 3 |
+| Mange lærere med få ledige tidspunkter gjør planen umulig | Forhåndskontrollen regner per lærer, og løseren viser hvilke timer som ikke gikk opp |
 | Flex Consumption virker ikke lenket | Prøves i fase 0, reserve beskrevet i skissen |
-| Ekte data er vanskeligere enn testdata | Få inn data fra en ekte skole til fase 3, ikke fase 7 |
+| Ekte data er vanskeligere enn testdata | Få inn data fra en ekte skole til fase 3, ikke fase 7, med lærernavnene byttet ut |
 | Løseren er for treg i Azure | Kjører fra kø og kan få mer tid. Neste steg er OR-Tools i egen Function App |
 | Brukerne stoler ikke på planen | Vis måltall og begrunnelser, og la dem flytte og låse timer |
 
 ## 5. Trengs for å starte fase 0
 
-1. Svar på spørsmål 1 og 2 i skissen, helst også 3.
+1. Ingen flere faglige svar. Spørsmål 1–3 i skissen avklares før fase 3.
 2. Azure-abonnement og ressursgruppe, og hvem som skal kunne logge inn.
 3. Rettigheter til å opprette Static Web App (Standard), Function App,
    lagringskonto, managed identity og rolletildelinger.
